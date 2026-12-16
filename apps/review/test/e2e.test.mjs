@@ -48,6 +48,20 @@ function startDrive() {
       } else res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": buf.length }).end(buf);
       return;
     }
+    // ลิงก์ดาวน์โหลดสาธารณะ (ไฟล์ที่แชร์แบบ "ทุกคนที่มีลิงก์") ไม่ต้องมีสิทธิ์
+    if (url.pathname === "/download") {
+      const id = url.searchParams.get("id");
+      if (id === "html-page") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<html>sign in</html>"); return; }
+      const buf = AUDIO[id];
+      if (!buf) { res.writeHead(404).end(); return; }
+      drive.publicCalls = (drive.publicCalls || 0) + 1;
+      const r = (req.headers.range || "").match(/^bytes=(\d+)-(\d*)$/);
+      if (r) {
+        const a = +r[1], b = r[2] ? Math.min(+r[2], buf.length - 1) : buf.length - 1;
+        res.writeHead(206, { "Content-Type": "application/octet-stream", "Content-Range": `bytes ${a}-${b}/${buf.length}`, "Content-Length": b - a + 1 }).end(buf.subarray(a, b + 1));
+      } else res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": buf.length }).end(buf);
+      return;
+    }
     res.writeHead(404).end();
   });
   return new Promise((r) => driveServer.listen(DRIVE_PORT, "127.0.0.1", r));
@@ -103,7 +117,7 @@ before(async () => {
   await startDrive();
   wrangler(["d1", "migrations", "apply", "willpower-review", "--local", "--persist-to", state]);
   const seed = [
-    "INSERT INTO episodes (no, title, drive_file_id, duration_ms) VALUES (1, 'ตอนสมมติที่หนึ่ง', 'mock-file-1', 9000), (2, 'ตอนสมมติที่สอง', 'mock-file-2', 6000), (3, 'ตอนสมมติที่สาม', '', 3000);",
+    "INSERT INTO episodes (no, title, drive_file_id, duration_ms) VALUES (1, 'ตอนสมมติที่หนึ่ง', 'mock-file-1', 9000), (2, 'ตอนสมมติที่สอง', 'mock-file-2', 6000), (3, 'ตอนสมมติที่สาม', '', 3000), (4, 'ตอนสมมติที่สี่', 'html-page', 3000);",
     ...[1, 2, 3].flatMap((no) => [1, 2, 3].map((i) =>
       `INSERT INTO segments (episode_no, idx, start_ms, end_ms, text) VALUES (${no}, ${i}, ${(i - 1) * 3000}, ${i * 3000}, 'ข้อความสมมติ ตอน ${no} บรรทัด ${i}');`)),
   ].join("\n");
@@ -281,4 +295,46 @@ test("ยังไม่ตั้งค่าลับ = ปิดไว้ก�
     assert.equal((await fetch(`${base}/api/admin/export/1`)).status, 403);
     assert.equal((await fetch(`${base}/api/admin/overview`, { headers: { "Cf-Access-Jwt-Assertion": "a.b.c" } })).status, 403);
   } finally { stop(w2); }
+  await new Promise((r) => setTimeout(r, 1500));
+
+  // ตั้งค่าแบบง่าย: รหัสผ่านหลังบ้าน + ไฟล์เสียงแชร์แบบ "ทุกคนที่มีลิงก์" (ไม่มี service account ไม่มี Access)
+  const PORT3 = 8794, base = `http://localhost:${PORT3}`, ADMIN_PW = "mock-admin-password-for-tests";
+  const w3 = await startWorker(PORT3, { REVIEW_PASSWORD: PASSWORD, ADMIN_PASSWORD: ADMIN_PW, DRIVE_PUBLIC_BASE: `http://127.0.0.1:${DRIVE_PORT}` });
+  try {
+    const a = client(base);
+    assert.equal((await fetch(`${base}/admin`)).status, 200, "หน้าใส่รหัส (ไม่มีข้อมูล)");
+    const gate = await a.json("/api/admin/overview");
+    assert.deepEqual([gate.status, gate.body.error], [401, "admin_login"]);
+    assert.equal((await a.json("/api/admin/login", { password: "wrong" })).status, 401);
+    assert.equal((await a.json("/api/admin/login", { password: PASSWORD })).status, 401, "รหัสผู้ตรวจใช้เข้าหลังบ้านไม่ได้");
+    assert.equal((await a.json("/api/admin/overview")).status, 401);
+    const ok = await a.call("/api/admin/login", { password: ADMIN_PW });
+    assert.equal(ok.status, 200);
+    assert.match(ok.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Strict/);
+    const ov = await a.json("/api/admin/overview");
+    assert.deepEqual([ov.status, ov.body.who], [200, "admin"]);
+    // คุกกี้ปลอม/หมดอายุ
+    const forged = (v) => fetch(`${base}/api/admin/overview`, { headers: { Cookie: `wr_a=${v}` } }).then((r) => r.status);
+    assert.equal(await forged(`${Date.now() + 1e9}.AAAA`), 401);
+    assert.equal(await forged(`${Date.now() - 1000}.AAAA`), 401);
+    assert.equal(await forged("garbage"), 401);
+    // เสียงผ่านลิงก์สาธารณะ
+    await a.json("/api/admin/assign", { reviewer_id: r2.id, episodes: [4] });
+    const c = client(base);
+    assert.equal((await c.json("/api/login", { token: tokenOf(fresh), password: PASSWORD })).status, 200);
+    const full = await c.call("/api/audio/2");
+    assert.equal(full.status, 200);
+    assert.equal(full.headers.get("content-type"), "audio/mpeg");
+    assert.deepEqual(Buffer.from(await full.arrayBuffer()), AUDIO["mock-file-2"]);
+    const part = await c.call("/api/audio/2", null, { Range: "bytes=500-599" });
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get("content-range"), "bytes 500-599/20000");
+    assert.deepEqual(Buffer.from(await part.arrayBuffer()), AUDIO["mock-file-2"].subarray(500, 600));
+    assert.equal((await c.call("/api/audio/4")).status, 502, "Drive ตอบเป็นหน้าเว็บ ต้องไม่ส่งต่อเป็นเสียง");
+    // ใส่รหัสหลังบ้านผิดเกินกำหนด
+    for (let i = 0; i < 3; i++) await client(base).json("/api/admin/login", { password: "x" + i });
+    assert.equal((await client(base).json("/api/admin/login", { password: ADMIN_PW })).status, 429);
+    assert.equal((await a.json("/api/admin/logout", {})).status, 200);
+    assert.equal((await a.json("/api/admin/overview")).status, 401);
+  } finally { stop(w3); }
 });

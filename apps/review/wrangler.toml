@@ -24,8 +24,11 @@ SESSION_DAYS = "30"
 # ใส่รหัสผิดได้กี่ครั้งต่อ 15 นาที ต่อ 1 ลิงก์
 LOGIN_MAX_FAILS = "5"
 
-# ค่าลับ ตั้งด้วย `wrangler secret put <ชื่อ>` ห้ามใส่ในไฟล์นี้หรือใน repo
-#   REVIEW_PASSWORD     รหัสผ่านของผู้ตรวจ (ถ้าไม่ตั้ง จะเข้าใช้ไม่ได้เลย)
-#   GOOGLE_SA_JSON      กุญแจ service account (JSON ทั้งไฟล์) ที่มีสิทธิ์อ่านโฟลเดอร์เสียงใน Drive
-#   ACCESS_TEAM_DOMAIN  เช่น myteam.cloudflareaccess.com  (หน้าหลังบ้าน)
-#   ACCESS_AUD          ค่า AUD ของ Access application ที่ครอบ /admin และ /api/admin
+# ค่าลับ ตั้งด้วย `wrangler secret put <ชื่อ>` หรือหน้า dashboard (ชนิด Secret) ห้ามใส่ในไฟล์นี้หรือใน repo
+#   REVIEW_PASSWORD     รหัสผ่านของผู้ตรวจ (ถ้าไม่ตั้ง ผู้ตรวจเข้าไม่ได้)
+#   ADMIN_PASSWORD      รหัสผ่านหลังบ้านของทีม (ทางง่าย) ควรยาว 16 ตัวขึ้นไป
+# ไม่บังคับ:
+#   ACCESS_TEAM_DOMAIN, ACCESS_AUD   ใช้ Cloudflare Access กับหลังบ้านแทนหรือคู่กับรหัสผ่าน
+#   GOOGLE_SA_JSON      กุญแจ service account (ไฟล์เสียงไม่ต้องเปิดสาธารณะ)
+#   GOOGLE_API_KEY      API key ของ Drive API (ไฟล์เสียงแชร์แบบ "ทุกคนที่มีลิงก์")
+# ถ้าไม่ตั้ง GOOGLE_* เลย แอปจะอ่านไฟล์เสียงจากลิงก์สาธารณะของ Drive (ต้องแชร์แบบ "ทุกคนที่มีลิงก์")

@@ -9,7 +9,7 @@
 
 | ของ | อยู่ที่ | หมายเหตุ |
 |---|---|---|
-| ไฟล์เสียง | Google Drive เท่านั้น | Worker อ่านด้วย service account (อ่านอย่างเดียว) แล้วสตรีมต่อ ไม่คัดลอกไว้ที่ Cloudflare ไม่ต้องเปิดไฟล์แบบ "ทุกคนที่มีลิงก์" |
+| ไฟล์เสียง | Google Drive เท่านั้น | Worker ดึงมาสตรีมต่อ ไม่คัดลอกไว้ที่ Cloudflare แบบง่ายใช้ลิงก์สาธารณะ แบบเข้มใช้ service account |
 | บทถอดที่ใช้ตรวจ ผลตรวจ ประวัติการแก้ | Cloudflare D1 | นำเข้าจาก SRT ใน repo ส่วนตัว ข้อความเดิมจากเครื่องไม่ถูกแก้ทับ |
 | โค้ดแอป | repo นี้ (public) | **ไม่มีเนื้อหาบทถอด ข้อมูลส่วนบุคคล หรือรหัสใด ๆ** ข้อมูลทดสอบเป็นข้อความสมมติทั้งหมด |
 
@@ -18,25 +18,42 @@
 - **ผู้ตรวจ**: ลิงก์ส่วนตัว `/r/<โทเคน>` (ส่งทางไลน์ส่วนตัว) + รหัสผ่าน ใส่ถูกครั้งเดียวเครื่องจำไว้ 30 วัน
   ใส่ผิด 5 ครั้งใน 15 นาที ลิงก์นั้นถูกพัก ผู้ตรวจเห็นเฉพาะตอนที่ได้รับมอบ
   ระบบเก็บเฉพาะรหัสอ้างอิง (เช่น `R1`) ไม่เก็บชื่อ เบอร์ หรือไลน์ ใครคือ R1 ให้ผู้ประสานงานจดไว้นอกระบบ
-- **ทีม**: `/admin` ต้องผ่าน Cloudflare Access แอปตรวจ JWT ของ Access เองอีกชั้น
-- ถ้ายังไม่ได้ตั้งค่าลับ ระบบ **ปิดไว้ก่อน**: ไม่มี `REVIEW_PASSWORD` = ผู้ตรวจเข้าไม่ได้ ไม่มีค่า Access = หลังบ้านเข้าไม่ได้
+- **ทีม**: `/admin` เข้าด้วยรหัสผ่านหลังบ้าน (`ADMIN_PASSWORD`, จำ 12 ชั่วโมง ใส่ผิดหลายครั้งถูกพัก 15 นาที)
+  หรือ Cloudflare Access ถ้าตั้งไว้
+- ถ้ายังไม่ได้ตั้งค่าลับ ระบบ **ปิดไว้ก่อน**: ไม่มี `REVIEW_PASSWORD` = ผู้ตรวจเข้าไม่ได้
+  ไม่มีทั้ง `ADMIN_PASSWORD` และค่า Access = หลังบ้านเข้าไม่ได้
 - ทุกหน้าส่งหัว `noindex` ไม่มีปุ่มดาวน์โหลด เสียงส่งแบบ `no-store`
   (กันการค้นเจอและการหยิบไปใช้โดยสะดวก ไม่ได้กันคนที่ตั้งใจอัดเสียงจากลำโพง)
 
-## ติดตั้งครั้งแรก (ทำฝั่งเจ้าของบัญชี Cloudflare / Google)
+## ติดตั้งครั้งแรก
 
-1. **D1**: `npx wrangler d1 create willpower-review` แล้วนำ `database_id` ไปใส่ใน `wrangler.toml`
-   (หรือตั้งเป็น variable `REVIEW_D1_DATABASE_ID` ของ repo ถ้า deploy ผ่าน GitHub Actions)
-   จากนั้น `npm run migrate:remote`
-2. **Google service account**: สร้างในโปรเจกต์ Google Cloud เปิด Drive API
-   แล้ว **แชร์โฟลเดอร์ไฟล์เสียงให้อีเมลของ service account เป็น "ผู้มีสิทธิ์อ่าน"** (ไม่ต้องแชร์โฟลเดอร์อื่น)
-   ตั้งค่าลับ: `npx wrangler secret put GOOGLE_SA_JSON` (วาง JSON ทั้งไฟล์)
-3. **รหัสผ่านผู้ตรวจ**: `npx wrangler secret put REVIEW_PASSWORD`
-4. **Cloudflare Access**: สร้าง application ครอบเส้นทาง `/admin` และ `/api/admin/*` อนุญาตเฉพาะอีเมลทีม
-   แล้วตั้ง `ACCESS_TEAM_DOMAIN` (เช่น `ชื่อทีม.cloudflareaccess.com`) และ `ACCESS_AUD` ด้วย `wrangler secret put`
-5. **Deploy**: `npm run deploy` หรือ GitHub Actions → review-app → Run workflow → ติ๊ก deploy
-   (ต้องมี secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)
+### แบบง่าย (ที่ใช้อยู่)
 
+1. **D1**: สร้างฐาน `willpower-review` แล้วตั้ง variable `REVIEW_D1_DATABASE_ID` ของ repo เป็นรหัสฐาน
+2. **Deploy**: GitHub Actions → review-app → Run workflow → ติ๊ก deploy
+   (ต้องมี secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) ขั้นนี้สร้างตารางใน D1 ให้ด้วย
+3. **ค่าลับบน Worker 2 ตัว** (dashboard → Worker → Settings → Variables and Secrets → ชนิด Secret)
+   - `REVIEW_PASSWORD` รหัสผ่านของผู้ตรวจ
+   - `ADMIN_PASSWORD` รหัสผ่านหลังบ้านของทีม ควรยาว 16 ตัวขึ้นไป และไม่ซ้ำกับรหัสผู้ตรวจ
+4. **Google Drive**: แชร์โฟลเดอร์ไฟล์เสียงแบบ "ทุกคนที่มีลิงก์ → ผู้มีสิทธิ์อ่าน"
+   ไม่ต้องตั้งค่า Google ใด ๆ ในแอป
+
+ข้อแลกเปลี่ยนของแบบง่าย
+- ใครได้ลิงก์โฟลเดอร์หรือลิงก์ไฟล์ใน Drive ไป เปิดฟังและดาวน์โหลดได้โดยไม่ผ่านแอป
+  (แอปไม่เปิดเผยลิงก์หรือรหัสไฟล์ให้ผู้ตรวจ ผู้ตรวจเห็นแค่ `/api/audio/<เลขตอน>`)
+- ทีมใช้รหัสหลังบ้านร่วมกัน ประวัติการแก้บันทึกเป็น `admin` ไม่แยกรายคน
+- การดึงไฟล์จากลิงก์สาธารณะของ Drive ไม่ใช่ช่องทางที่ Google รับประกัน ถ้าถูกจำกัดการใช้งาน
+  แอปจะตอบว่าเปิดเสียงไม่ได้ (ไม่ส่งหน้าเว็บของ Google ไปเป็นเสียง) ทางแก้คือตั้ง `GOOGLE_API_KEY` หรือ `GOOGLE_SA_JSON`
+
+### แบบเข้มขึ้น (เพิ่มทีหลังได้ ไม่ต้องแก้โค้ด)
+
+- **เสียงไม่ต้องเปิดสาธารณะ**: สร้าง service account เปิด Drive API แชร์โฟลเดอร์เสียงให้อีเมลของ service account
+  เป็นผู้อ่าน แล้วตั้งค่าลับ `GOOGLE_SA_JSON` (JSON ทั้งไฟล์) จากนั้นปิดการแชร์แบบ "ทุกคนที่มีลิงก์" ได้
+- **Drive API ด้วย API key**: ตั้งค่าลับ `GOOGLE_API_KEY` (ไฟล์ยังต้องแชร์แบบ "ทุกคนที่มีลิงก์")
+- **Cloudflare Access กับหลังบ้าน**: สร้าง application ครอบ `/admin` และ `/api/admin/*`
+  แล้วตั้ง `ACCESS_TEAM_DOMAIN` และ `ACCESS_AUD` ใช้คู่กับหรือแทน `ADMIN_PASSWORD` ก็ได้
+
+ลำดับที่แอปเลือกอ่านเสียง: `GOOGLE_SA_JSON` → `GOOGLE_API_KEY` → ลิงก์สาธารณะ
 ค่าลับทั้งหมดตั้งด้วย `wrangler secret put` หรือหน้า dashboard เท่านั้น ห้ามใส่ในไฟล์ใน repo
 
 ## นำเข้าบทถอด
@@ -71,13 +88,12 @@ npm install
 npm test        # ทดสอบหน่วย + ทดสอบทั้งระบบด้วย wrangler dev, D1 จำลอง และ Google Drive จำลอง
 ```
 
-รันบนเครื่อง: สร้าง `.dev.vars` (ไม่ขึ้น git) ใส่ `REVIEW_PASSWORD`, `GOOGLE_SA_JSON`
-และ `DEV_ADMIN_BYPASS_EMAIL=dev@localhost` (ทางลัดหลังบ้าน ใช้ได้เฉพาะ `localhost` ห้ามตั้งบนระบบจริง)
+รันบนเครื่อง: สร้าง `.dev.vars` (ไม่ขึ้น git) ใส่ `REVIEW_PASSWORD` และ `ADMIN_PASSWORD`
 แล้ว `npm run migrate:local && npm run dev`
 
 ## ยังไม่ได้ทำ / ยังไม่ได้ทดสอบ
 
-- ยังไม่ได้ทดสอบกับ Google Drive จริง Cloudflare Access จริง และเครื่องจริงของผู้ตรวจ
+- ยังไม่ได้ทดสอบกับ Google Drive จริง (ทั้งลิงก์สาธารณะและ service account) Cloudflare Access จริง และเครื่องจริงของผู้ตรวจ
   (โดยเฉพาะเบราว์เซอร์ในแอปไลน์ และ iPad/มือถือรุ่นเก่า) ควรลองกับคนในทีม 1–2 คนก่อนส่งให้อาสา
 - อัดเสียงพูดเป็นหมายเหตุแทนการพิมพ์ ยังไม่มี
 - รหัสผ่านใช้ร่วมกันทุกคน (คู่กับลิงก์ส่วนตัว) ถ้าต้องการรหัสแยกรายคนต้องเพิ่มภายหลัง
