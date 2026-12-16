@@ -7,6 +7,7 @@
 --denoise: ผ่าน ffmpeg (highpass/lowpass, afftdn, loudnorm) ก่อนถอด เพื่อเทียบกับไฟล์ตามเดิมตามสเปกรอบนำร่องข้อ 5
 
 วิธีตัดช่วง: Silero VAD หาช่วงที่มีเสียงพูด แล้วรวมเป็นช่วงละไม่เกิน --max-seg วินาที ถอดทีละช่วงโดยไม่ให้โมเดลทำเวลาเอง
+ช่วงที่พูดต่อเนื่องยาวเกิน --max-seg ตัดที่จุดเสียงเบาที่สุด ไม่ตัดกลางคำ
 (Whisper ที่ฝึกเพิ่มภาษาไทยหลายตัวไม่ได้ฝึกโทเคนเวลา และการถอดไฟล์ยาวแบบต่อเนื่องมักวนซ้ำประโยคเดิม)
 ช่วงที่ผลถอดวนซ้ำ (บีบอัดได้มากผิดปกติ) จะถอดใหม่ด้วย repetition penalty ถ้ายังซ้ำ ใส่ [ฟังไม่ชัด] และนับไว้ใน runs.jsonl
 """
@@ -31,22 +32,38 @@ def ts(t):
     return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
 
 
-def speech_segments(wav, max_seg):
-    """ช่วงเสียงพูดจาก Silero VAD รวมช่วงติดกันให้ยาวไม่เกิน max_seg วินาที ช่วงยาวเกินตัดตรง ๆ"""
-    from silero_vad import get_speech_timestamps, load_silero_vad
-    vad = load_silero_vad()
-    spans = get_speech_timestamps(torch.from_numpy(wav), vad, sampling_rate=SR, min_silence_duration_ms=250,
-                                  speech_pad_ms=150, return_seconds=True)
+def quiet_point(wav, lo, hi, frame=0.02):
+    """เวลา (วินาที) ของจุดที่เสียงเบาที่สุดในช่วง lo..hi วัดพลังงานทีละ 20 ms — ใช้เป็นจุดตัดเมื่อพูดต่อเนื่องยาวเกินกำหนด
+    เพื่อไม่ตัดกลางคำ (ระหว่างคำหรือพยางค์เสียงจะเบาลงชั่วขณะ แม้ VAD ไม่ถือว่าเป็นช่วงเงียบ)"""
+    a, b, n = int(lo * SR), min(int(hi * SR), len(wav)), int(frame * SR)
+    if b - a < 2 * n:
+        return hi
+    x = wav[a:a + (b - a) // n * n].astype(np.float64).reshape(-1, n)
+    return lo + (int(np.argmin((x * x).mean(axis=1))) + 0.5) * frame
+
+
+def pack_segments(wav, spans, max_seg):
+    """รวมช่วงเสียงพูด [(เริ่ม, จบ)] ที่อยู่ติดกันให้ยาวไม่เกิน max_seg วินาที
+    ช่วงที่พูดต่อเนื่องยาวเกิน max_seg ตัดที่จุดเสียงเบาที่สุดในช่วงท้าย 45% ของความยาวที่ยอมได้"""
     segs = []
-    for sp in spans:
-        s, e = sp["start"], sp["end"]
+    for s, e in spans:
         while e - s > max_seg:
-            segs.append([s, s + max_seg]); s += max_seg
+            cut = quiet_point(wav, s + 0.55 * max_seg, s + max_seg)
+            segs.append([s, cut]); s = cut
         if segs and e - segs[-1][0] <= max_seg and s - segs[-1][1] < 1.0:
             segs[-1][1] = e
         else:
             segs.append([s, e])
     return segs
+
+
+def speech_segments(wav, max_seg):
+    """ช่วงเสียงพูดจาก Silero VAD รวมช่วงติดกันให้ยาวไม่เกิน max_seg วินาที (ดู pack_segments)"""
+    from silero_vad import get_speech_timestamps, load_silero_vad
+    vad = load_silero_vad()
+    spans = get_speech_timestamps(torch.from_numpy(wav), vad, sampling_rate=SR, min_silence_duration_ms=250,
+                                  speech_pad_ms=150, return_seconds=True)
+    return pack_segments(wav, [(sp["start"], sp["end"]) for sp in spans], max_seg)
 
 
 def repetitive(text):
@@ -80,7 +97,8 @@ def main():
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--beams", type=int, default=1)
     ap.add_argument("--skip-existing", action="store_true", help="ข้ามไฟล์ที่มี .srt ใน --out แล้ว (รันต่อหลังหยุดกลางทาง)")
-    ap.add_argument("--max-seg", type=float, default=15.0, help="ความยาวสูงสุดต่อช่วง (วินาที)")
+    ap.add_argument("--max-seg", type=float, default=15.0,
+                    help="ความยาวสูงสุดต่อช่วง (วินาที) ค่า 7 ได้บรรทัดสั้นตามสเปก SRT เหมาะกับงานฟังตรวจ")
     a = ap.parse_args()
 
     from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
