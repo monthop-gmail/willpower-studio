@@ -1,0 +1,16 @@
+# repo นี้เป็น public: เก็บเฉพาะ "ระบบ" (กฎ, เครื่องมือ, สคริปต์ถอดเสียง)
+# เนื้อหา (source/, transcripts/, pilot/, curriculum/) เก็บแยกใน repo ส่วนตัว (.git-content) ห้ามขึ้น repo นี้
+# ไฟล์เสียงไม่ขึ้น git ทั้งสอง repo (อยู่บนเซิร์ฟเวอร์ GPU ของทีม และต้นฉบับใน Google Drive)
+# ใช้แบบ allowlist: กันทุกอย่างไว้ก่อน แล้วเปิดเฉพาะไฟล์ที่ต้องการ
+/*
+!/.gitignore
+!/README.md
+!/CLAUDE.md
+!/AI-RULES.md
+!/tools/
+__pycache__/
+*.pyc
+*.mp3
+*.wav
+*.m4a
+*.flac
