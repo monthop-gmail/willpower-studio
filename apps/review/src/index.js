@@ -294,6 +294,21 @@ async function adminApi(request, env, url, who) {
     return json({ ok: true, code, link: `${origin}/r/${token}` });
   }
 
+  // เปลี่ยนรหัสอ้างอิงของผู้ตรวจ ลิงก์ งานที่มอบ และผลตรวจเดิมคงอยู่ (ผูกกับ id ไม่ใช่รหัส)
+  if ((m = path.match(/^\/api\/admin\/reviewers\/(\d+)\/rename$/)) && method === "POST") {
+    const b = await readJson(request);
+    const code = typeof b.code === "string" ? b.code.trim().slice(0, 20) : "";
+    if (!/^[A-Za-z0-9_-]{1,20}$/.test(code)) return fail(400, "bad_code", "รหัสผู้ตรวจใช้ได้เฉพาะ A-Z 0-9 _ - (ห้ามใส่ชื่อจริง)");
+    let r;
+    try {
+      r = await env.DB.prepare("UPDATE reviewers SET code = ? WHERE id = ?").bind(code, parseInt(m[1], 10)).run();
+    } catch {
+      return fail(409, "exists", "มีรหัสผู้ตรวจนี้แล้ว");
+    }
+    if (!r.meta.changes) return fail(404, "not_found", "ไม่พบผู้ตรวจ");
+    return json({ ok: true, code });
+  }
+
   if ((m = path.match(/^\/api\/admin\/reviewers\/(\d+)\/(revoke|restore|rotate)$/)) && method === "POST") {
     const id = parseInt(m[1], 10);
     if (m[2] === "rotate") {

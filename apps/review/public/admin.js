@@ -127,7 +127,14 @@
             }).catch(function (e) { msg.textContent = e.message; msg.className = "err"; });
           } })),
           h("td", {}, r.active ? h("button", { text: "ปิดลิงก์", onclick: act("revoke") }) : h("button", { text: "เปิดคืน", onclick: act("restore") }),
-            h("button", { text: "ออกลิงก์ใหม่", onclick: act("rotate") }))));
+            h("button", { text: "ออกลิงก์ใหม่", onclick: act("rotate") }),
+            h("button", { text: "เปลี่ยนรหัส", onclick: function () {
+              var code = window.prompt("รหัสใหม่ของ " + r.code + " (A-Z 0-9 _ - ห้ามใส่ชื่อจริง) ลิงก์และงานเดิมคงอยู่", r.code);
+              if (!code || code === r.code) return;
+              api("/api/admin/reviewers/" + r.id + "/rename", { code: code }).then(function (x) {
+                overview(h("p", { text: "เปลี่ยน " + r.code + " เป็น " + x.code + " แล้ว" }));
+              }).catch(function (e) { msg.textContent = e.message; msg.className = "err"; });
+            } }))));
       });
 
       var et = h("table", {}, h("tr", {}, h("th", { text: "ตอน" }), h("th", { text: "ชื่อ" }), h("th", { text: "บรรทัด" }), h("th", { text: "เสียง" }), h("th", { text: "ไม่ตรง" }), h("th", { text: "ผู้ตรวจ" }), h("th", {})));

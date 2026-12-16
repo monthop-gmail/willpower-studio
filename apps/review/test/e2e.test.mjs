@@ -295,6 +295,20 @@ test("ทีมนำเข้าบทถอดจากหลังบ้า�
   }
 });
 
+test("เปลี่ยนรหัสผู้ตรวจ: ลิงก์และงานเดิมคงอยู่", async () => {
+  const before = (await admin.json("/api/admin/overview")).body.reviewers.find((x) => x.id === r1.id);
+  assert.equal((await admin.json(`/api/admin/reviewers/${r1.id}/rename`, { code: "X9" })).status, 200);
+  const after = (await admin.json("/api/admin/overview")).body.reviewers.find((x) => x.id === r1.id);
+  assert.equal(after.code, "X9");
+  assert.equal(after.assigned, before.assigned);
+  assert.equal((await r1.c.json("/api/me")).status, 200, "ผู้ตรวจยังใช้งานได้");
+  assert.equal((await admin.json(`/api/admin/reviewers/${r1.id}/rename`, { code: "ชื่อจริง" })).status, 400);
+  assert.equal((await admin.json(`/api/admin/reviewers/${r1.id}/rename`, { code: before.code })).status, 200);
+  const other = (await admin.json("/api/admin/overview")).body.reviewers.find((x) => x.id !== r1.id);
+  assert.equal((await admin.json(`/api/admin/reviewers/${r1.id}/rename`, { code: other.code })).status, 409);
+  assert.equal((await admin.json("/api/admin/reviewers/99999/rename", { code: "Z1" })).status, 404);
+});
+
 test("ปิดลิงก์ และออกลิงก์ใหม่", async () => {
   assert.equal((await admin.json(`/api/admin/reviewers/${r1.id}/revoke`, {})).status, 200);
   assert.equal((await r1.c.json("/api/me")).status, 401);
