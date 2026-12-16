@@ -82,9 +82,19 @@
     return "";
   }
 
+  function logout() {
+    if (!window.confirm("ออกจากระบบใช่ไหม? ครั้งหน้าต้องเปิดลิงก์เดิมแล้วพิมพ์รหัสผ่านอีกครั้ง")) return;
+    api("/api/logout", {}).then(loginView, loginView);
+  }
+
   function listView() {
     return api("/api/me").then(function (me) {
-      var nodes = [h("h1", { text: "ตอนที่ท่านรับตรวจ" })];
+      var nodes = [
+        h("div", { class: "topbar" },
+          h("span", { class: "who", text: "เข้าใช้ในชื่อ " + me.code }),
+          h("a", { class: "tb", href: "/", text: "วิธีใช้" }),
+          h("button", { class: "tb", text: "ออกจากระบบ", onclick: logout })),
+        h("h1", { text: "ตอนที่ท่านรับตรวจ" })];
       if (!me.episodes.length) nodes.push(h("p", { class: "hint", text: "ยังไม่มีตอนที่มอบให้ตรวจ กรุณารอผู้ประสานงานแจ้งอีกครั้ง" }));
       me.episodes.forEach(function (ep) {
         var done = ep.status !== "assigned" && ep.status !== "listening";
@@ -96,10 +106,7 @@
           ep.marks ? h("span", { class: "st", text: "แตะบรรทัดที่ไม่ตรงไว้ " + ep.marks + " บรรทัด" }) : null));
       });
       nodes.push(h("a", { class: "help", href: "/", text: "อ่านวิธีใช้งาน" }));
-      nodes.push(h("button", { class: "plain wide logout", text: "ออกจากระบบ", onclick: function () {
-        if (!window.confirm("ออกจากระบบใช่ไหม? ครั้งหน้าต้องเปิดลิงก์เดิมแล้วพิมพ์รหัสผ่านอีกครั้ง")) return;
-        api("/api/logout", {}).then(loginView, loginView);
-      } }));
+      nodes.push(h("button", { class: "plain wide logout", text: "ออกจากระบบ", onclick: logout }));
       show.apply(null, nodes);
     }).catch(function (e) { if (e.shown) show(h("p", { class: "err", text: e.message })); });
   }
