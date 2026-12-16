@@ -49,3 +49,6 @@ progress { width:100%; height: 14px; accent-color: var(--go); }
 .steps li { margin: 12px 0; }
 a.help { display:block; text-align:center; margin: 20px 0; padding: 14px; border:2px solid var(--line); border-radius:14px; background:#fff; color:var(--ink); }
 [hidden] { display:none !important; }
+.seg .extra .lbl { margin: 0 0 6px; font-size: .9rem; color:#6b6456; }
+.seg .extra textarea { font-size: 1.15rem; line-height: 1.7; }
+.seg .saved { flex-basis: 100%; }

@@ -159,32 +159,55 @@
       var list = h("div", {});
       ep.segments.forEach(function (sg, i) {
         var saved = h("span", { class: "saved" });
-        var note = h("textarea", { rows: "2", maxlength: "500", "aria-label": "หมายเหตุ", placeholder: "ถ้าทราบ พิมพ์คำที่ถูกไว้ตรงนี้ได้ (ไม่พิมพ์ก็ได้)" });
-        note.value = sg.note || "";
+        // ใส่ข้อความเดิมของบรรทัดไว้ให้ ผู้ตรวจแก้เฉพาะคำที่ผิดได้เลย ไม่ต้องพิมพ์ใหม่ทั้งประโยค
+        var note = h("textarea", { rows: "4", maxlength: "2000", "aria-label": "แก้ตัวหนังสือให้ตรงกับเสียง" });
+        note.value = sg.note || sg.t;
+        if (!open) note.readOnly = true;
+        var lastSent = sg.note || "";
+        var saveNote = function () {
+          // ถ้าไม่ได้แก้อะไร ไม่เก็บข้อความ (เหลือแค่การแจ้งว่าบรรทัดนี้ไม่ตรง)
+          var v = note.value.replace(/\s+/g, " ").trim();
+          if (v === sg.t) v = "";
+          if (v === lastSent) { saved.textContent = v ? "✓ บันทึกแล้ว" : "ยังไม่ได้แก้คำ"; return; }
+          api("/api/mark", { segment_id: sg.id, on: true, note: v })
+            .then(function () { lastSent = v; saved.textContent = v ? "✓ บันทึกแล้ว" : "ยังไม่ได้แก้คำ"; })
+            .catch(function (e) { if (e.shown) msg.textContent = e.message; });
+        };
+        // กันลืมกดบันทึก: บันทึกให้เองเมื่อแตะออกจากช่อง
+        note.addEventListener("change", function () { if (open && row.classList.contains("marked")) saveNote(); });
+        note.addEventListener("input", function () { saved.textContent = ""; });
+        var setMark = function (on) {
+          row.classList.toggle("marked", on);
+          saved.textContent = "";
+          if (!on) { note.value = sg.t; lastSent = ""; }
+          api("/api/mark", { segment_id: sg.id, on: on }).catch(function (e) {
+            row.classList.toggle("marked", !on);
+            if (e.shown) msg.textContent = e.message;
+          });
+        };
         var row = h("div", { class: "seg" + (sg.marked ? " marked" : "") },
           h("button", { class: "txt", disabled: !open, onclick: function () {
             var on = !row.classList.contains("marked");
-            row.classList.toggle("marked", on);
-            saved.textContent = "";
-            api("/api/mark", { segment_id: sg.id, on: on }).catch(function (e) {
-              row.classList.toggle("marked", !on);
-              if (e.shown) msg.textContent = e.message;
-            });
+            // มีคำที่แก้ไว้แล้ว: ไม่ยกเลิกด้วยการแตะพลาด ต้องกดปุ่มยกเลิกเอง
+            if (!on && (lastSent || note.value.replace(/\s+/g, " ").trim() !== sg.t)) {
+              saved.textContent = "มีคำที่แก้ไว้ ถ้าจะยกเลิก กดปุ่ม “ยกเลิกบรรทัดนี้”";
+              return;
+            }
+            setMark(on);
           } },
             h("span", { class: "tm", text: clock(sg.s) }),
-            h("span", { class: "flag", text: "✗ ไม่ตรงกับเสียง (แตะอีกครั้งเพื่อยกเลิก)" }),
+            h("span", { class: "flag", text: "✗ ไม่ตรงกับเสียง" }),
             h("span", { text: sg.t })),
-          h("div", { class: "extra" }, note,
+          h("div", { class: "extra" },
+            h("p", { class: "lbl", text: open ? "ถ้าทราบคำที่ถูก แก้ในช่องนี้ได้เลย (ไม่แก้ก็ได้)" : "คำที่ท่านแก้ไว้" }),
+            note,
             h("div", { class: "row" },
               h("button", { class: "plain", text: "🔊 ฟังบรรทัดนี้อีกครั้ง", onclick: function () {
                 audio.currentTime = Math.max(0, sg.s / 1000 - 1);
                 audio.play().catch(function () {});
               } }),
-              open ? h("button", { class: "plain", text: "บันทึกหมายเหตุ", onclick: function () {
-                api("/api/mark", { segment_id: sg.id, on: true, note: note.value })
-                  .then(function () { saved.textContent = "✓ บันทึกแล้ว"; })
-                  .catch(function (e) { if (e.shown) msg.textContent = e.message; });
-              } }) : null,
+              open ? h("button", { class: "plain", text: "บันทึกคำที่แก้", onclick: saveNote }) : null,
+              open ? h("button", { class: "plain", text: "ยกเลิกบรรทัดนี้", onclick: function () { setMark(false); } }) : null,
               saved)));
         rows[i] = row;
         list.appendChild(row);
