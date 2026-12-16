@@ -52,3 +52,5 @@ a.help { display:block; text-align:center; margin: 20px 0; padding: 14px; border
 .seg .extra .lbl { margin: 0 0 6px; font-size: .9rem; color:#6b6456; }
 .seg .extra textarea { font-size: 1.15rem; line-height: 1.7; }
 .seg .saved { flex-basis: 100%; }
+.card .lines { color:#6b6456; font-size:.9rem; }
+button.logout { margin-top: 8px; }
