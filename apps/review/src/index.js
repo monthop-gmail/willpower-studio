@@ -154,6 +154,7 @@ async function reviewerApi(request, env, url, reviewer) {
   if (path === "/api/me" && method === "GET") {
     const rows = await env.DB.prepare(
       `SELECT a.episode_no AS no, e.title, e.duration_ms, a.status, a.position_ms,
+              (SELECT COUNT(*) FROM segments g WHERE g.episode_no = a.episode_no) AS segments,
               (SELECT COUNT(*) FROM marks k JOIN segments s ON s.id = k.segment_id
                 WHERE s.episode_no = a.episode_no AND k.reviewer_id = a.reviewer_id) AS marks
        FROM assignments a JOIN episodes e ON e.no = a.episode_no

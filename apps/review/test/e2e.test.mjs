@@ -183,6 +183,8 @@ test("ล็อกอิน: ลิงก์ผิด/รหัสผิดไ�
   const me = (await r1.c.json("/api/me")).body;
   assert.equal(me.code, "R1");
   assert.deepEqual(me.episodes.map((e) => [e.no, e.status]), [[1, "assigned"], [2, "assigned"]]);
+  assert.ok(me.episodes.every((e) => Number.isInteger(e.segments)), "มีจำนวนบรรทัดของแต่ละตอน");
+  assert.ok(me.episodes[0].segments > 0);
 });
 
 test("ใส่รหัสผิดเกินกำหนดถูกพักลิงก์ แม้ใส่ถูกทีหลัง", async () => {

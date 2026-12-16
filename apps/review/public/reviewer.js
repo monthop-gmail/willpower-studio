@@ -91,10 +91,15 @@
         nodes.push(h("button", { class: "card" + (done ? " done" : ""), onclick: function () { playerView(ep.no); } },
           h("span", { class: "no", text: "ตอนที่ " + ep.no + " " }),
           h("span", { text: ep.title || "" }),
+          h("span", { class: "st lines", text: ep.segments + " บรรทัด" + (ep.duration_ms ? " · ยาว " + Math.round(ep.duration_ms / 60000) + " นาที" : "") }),
           done ? h("span", { class: "st ok", text: "✓ ฟังจบแล้ว ขอบพระคุณ" }) : h("span", { class: "st", text: statusText(ep) }),
           ep.marks ? h("span", { class: "st", text: "แตะบรรทัดที่ไม่ตรงไว้ " + ep.marks + " บรรทัด" }) : null));
       });
       nodes.push(h("a", { class: "help", href: "/", text: "อ่านวิธีใช้งาน" }));
+      nodes.push(h("button", { class: "plain wide logout", text: "ออกจากระบบ", onclick: function () {
+        if (!window.confirm("ออกจากระบบใช่ไหม? ครั้งหน้าต้องเปิดลิงก์เดิมแล้วพิมพ์รหัสผ่านอีกครั้ง")) return;
+        api("/api/logout", {}).then(loginView, loginView);
+      } }));
       show.apply(null, nodes);
     }).catch(function (e) { if (e.shown) show(h("p", { class: "err", text: e.message })); });
   }
