@@ -61,11 +61,13 @@
 ทำในเครื่องที่มี repo ส่วนตัว (`transcripts/`, `source/episodes.csv`):
 
 ```sh
-# drive-ids.csv: no,file_id ของไฟล์เสียงแต่ละตอน (เก็บใน .work/ ไม่ขึ้น git)
-node scripts/import.mjs --srt-dir ../../transcripts --episodes ../../source/episodes.csv \
-  --drive-map ../../.work/drive-ids.csv --out ../../.work/review-import.sql --only 1-10
+node scripts/import.mjs --srt-dir ../../transcripts --out ../../.work/review-import.sql --only 1-10
 npx wrangler d1 execute willpower-review --remote --file ../../.work/review-import.sql
 ```
+
+รายการตอน (ชื่อตอนและรหัสไฟล์เสียง) ใส่ไว้ในฐานแล้ว จึงไม่ต้องส่ง `--episodes` / `--drive-map`
+ถ้าส่งมา ค่าที่ไม่ว่างจะไปแทนของเดิม ค่าว่างไม่ลบของเดิม
+(`wrangler d1 execute --remote` ต้องใส่ `database_id` จริงใน `wrangler.toml` ชั่วคราว หรือรันผ่าน dashboard → D1 → Console)
 
 ไฟล์ SQL มีเนื้อหาบทถอด ต้องอยู่ใน `.work/` เท่านั้น นำเข้าซ้ำได้ บรรทัดที่มีอยู่แล้วจะไม่ถูกเขียนทับ
 (ถ้า SRT ของตอนไหนถูกตัดบรรทัดใหม่หลังเริ่มตรวจแล้ว ต้องคุยกันก่อน เพราะผลตรวจผูกกับลำดับบรรทัด)

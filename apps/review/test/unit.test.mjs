@@ -30,6 +30,22 @@ test("SQL นำเข้า: กันอักขระ ' และไม่�
   assert.match(sql, /ON CONFLICT\(episode_no, idx\) DO NOTHING/);
 });
 
+test("SQL นำเข้า: ไม่ส่งชื่อ/รหัสไฟล์ ต้องไม่ลบค่าที่มีอยู่ในฐาน", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { readFileSync } = await import("node:fs");
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  db.exec("INSERT INTO episodes (no, title, drive_file_id, duration_ms) VALUES (7, 'ชื่อเดิม', 'FILE-7', 1234)");
+  const segs = [{ start: 0, end: 2000, text: "บรรทัดสมมติ" }, { start: 2000, end: 5000, text: "บรรทัดสมมติ สอง" }];
+  db.exec(buildSql({ srtByNo: new Map([[7, segs]]), titles: new Map(), driveIds: new Map() }));
+  assert.deepEqual({ ...db.prepare("SELECT title, drive_file_id, duration_ms FROM episodes WHERE no = 7").get() }, { title: "ชื่อเดิม", drive_file_id: "FILE-7", duration_ms: 5000 });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM segments").get().n, 2);
+  // นำเข้าซ้ำพร้อมชื่อใหม่: ชื่อเปลี่ยน บรรทัดเดิมไม่ถูกทับ
+  db.exec(buildSql({ srtByNo: new Map([[7, [{ start: 0, end: 2000, text: "ข้อความใหม่" }]]]), titles: new Map([[7, "ชื่อใหม่"]]), driveIds: new Map() }));
+  assert.equal(db.prepare("SELECT title FROM episodes WHERE no = 7").get().title, "ชื่อใหม่");
+  assert.equal(db.prepare("SELECT text FROM segments WHERE idx = 1").get().text, "บรรทัดสมมติ");
+});
+
 test("เทียบรหัสผ่าน", async () => {
   assert.equal(await safeEqual("abc", "abc"), true);
   assert.equal(await safeEqual("abc", "abd"), false);
