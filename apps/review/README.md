@@ -30,8 +30,8 @@
 ### แบบง่าย (ที่ใช้อยู่)
 
 1. **D1**: สร้างฐาน `willpower-review` แล้วตั้ง variable `REVIEW_D1_DATABASE_ID` ของ repo เป็นรหัสฐาน
-2. **Deploy**: GitHub Actions → review-app → Run workflow → ติ๊ก deploy
-   (ต้องมี secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) ขั้นนี้สร้างตารางใน D1 ให้ด้วย
+2. **Deploy**: อัตโนมัติทุกครั้งที่ merge เข้า `main` แล้วทดสอบผ่าน (หรือสั่งเองที่ GitHub Actions → review-app → Run workflow)
+   ต้องมี secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` ขั้นนี้ปรับตารางใน D1 ให้ด้วย
 3. **ค่าลับบน Worker 2 ตัว** (dashboard → Worker → Settings → Variables and Secrets → ชนิด Secret)
    - `REVIEW_PASSWORD` รหัสผ่านของผู้ตรวจ
    - `ADMIN_PASSWORD` รหัสผ่านหลังบ้านของทีม ควรยาว 16 ตัวขึ้นไป และไม่ซ้ำกับรหัสผู้ตรวจ
