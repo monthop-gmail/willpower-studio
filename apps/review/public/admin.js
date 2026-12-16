@@ -1,0 +1,133 @@
+"use strict";
+// หน้าหลังบ้านของทีม (อยู่หลัง Cloudflare Access)
+(function () {
+  var app = document.getElementById("app");
+
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    for (var k in attrs || {}) {
+      if (k === "class") el.className = attrs[k];
+      else if (k === "text") el.textContent = attrs[k];
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) el.setAttribute(k, attrs[k]);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null) continue;
+      el.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    }
+    return el;
+  }
+  function show() { app.textContent = ""; for (var i = 0; i < arguments.length; i++) if (arguments[i]) app.appendChild(arguments[i]); }
+  function api(path, body) {
+    var opt = { credentials: "same-origin", headers: {} };
+    if (body) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+    return fetch(path, opt).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (d) {
+        if (!res.ok) throw new Error(d.message || ("ผิดพลาด " + res.status));
+        return d;
+      });
+    });
+  }
+  function clock(ms) { var s = Math.floor(ms / 1000), m = Math.floor(s / 60); return m + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+  function parseEpisodes(str) {
+    var out = [];
+    String(str).split(/[,\s]+/).forEach(function (part) {
+      var m = part.match(/^(\d+)(?:-(\d+))?$/); if (!m) return;
+      var a = +m[1], b = m[2] ? +m[2] : a;
+      for (var n = Math.min(a, b); n <= Math.max(a, b) && out.length < 300; n++) out.push(n);
+    });
+    return out;
+  }
+  var STATUS = { assigned: "ยังไม่เริ่ม", listening: "กำลังฟัง", listened: "ฟังจบแล้ว", fixed: "แก้แล้ว", verified: "ยืนยันแล้ว" };
+
+  function overview(notice) {
+    api("/api/admin/overview").then(function (d) {
+      var msg = h("div", {}, notice || null);
+      var code = h("input", { type: "text", placeholder: "เช่น R1", size: "8" });
+      var newBox = h("div", { class: "box" },
+        h("b", { text: "เพิ่มผู้ตรวจ " }), h("span", { class: "muted", text: "(ใช้รหัสอ้างอิง ห้ามใส่ชื่อจริง) " }), code,
+        h("button", { text: "สร้างลิงก์", onclick: function () {
+          api("/api/admin/reviewers", { code: code.value }).then(function (r) {
+            overview(h("div", { class: "box" }, h("b", { text: "ลิงก์ของ " + r.code + " (แสดงครั้งเดียว คัดลอกส่งทางไลน์ส่วนตัว):" }), h("span", { class: "link", text: r.link })));
+          }).catch(function (e) { msg.textContent = e.message; msg.className = "err"; });
+        } }));
+
+      var rt = h("table", {}, h("tr", {}, h("th", { text: "ผู้ตรวจ" }), h("th", { text: "ได้รับ" }), h("th", { text: "ฟังจบ" }), h("th", { text: "มอบตอน (เช่น 1-10,15)" }), h("th", { text: "ลิงก์" })));
+      d.reviewers.forEach(function (r) {
+        var eps = h("input", { type: "text", size: "14" });
+        var act = function (what) { return function () {
+          api("/api/admin/reviewers/" + r.id + "/" + what, {}).then(function (x) {
+            overview(x.link ? h("div", { class: "box" }, h("b", { text: "ลิงก์ใหม่ของ " + r.code + " (ลิงก์เดิมใช้ไม่ได้แล้ว):" }), h("span", { class: "link", text: x.link })) : null);
+          }).catch(function (e) { msg.textContent = e.message; msg.className = "err"; });
+        }; };
+        rt.appendChild(h("tr", {},
+          h("td", { text: r.code + (r.active ? "" : " (ปิดลิงก์)") }), h("td", { text: String(r.assigned) }), h("td", { text: String(r.finished) }),
+          h("td", {}, eps, h("button", { text: "มอบ", onclick: function () {
+            api("/api/admin/assign", { reviewer_id: r.id, episodes: parseEpisodes(eps.value) }).then(function (x) {
+              overview(h("p", { text: "มอบ " + x.assigned + " ตอนให้ " + r.code + (x.unknown.length ? " (ไม่พบตอน " + x.unknown.join(", ") + ")" : "") }));
+            }).catch(function (e) { msg.textContent = e.message; msg.className = "err"; });
+          } })),
+          h("td", {}, r.active ? h("button", { text: "ปิดลิงก์", onclick: act("revoke") }) : h("button", { text: "เปิดคืน", onclick: act("restore") }),
+            h("button", { text: "ออกลิงก์ใหม่", onclick: act("rotate") }))));
+      });
+
+      var et = h("table", {}, h("tr", {}, h("th", { text: "ตอน" }), h("th", { text: "ชื่อ" }), h("th", { text: "บรรทัด" }), h("th", { text: "เสียง" }), h("th", { text: "ไม่ตรง" }), h("th", { text: "ผู้ตรวจ" }), h("th", {})));
+      d.episodes.forEach(function (e) {
+        et.appendChild(h("tr", {},
+          h("td", { text: String(e.no) }), h("td", { text: e.title }), h("td", { text: String(e.segments) }),
+          h("td", { text: e.has_audio ? "มี" : "ไม่มี" }), h("td", { text: String(e.marks) }),
+          h("td", { text: (e.assignments || "").replace(/:(\w+)/g, function (_, s) { return " " + (STATUS[s] || s); }) }),
+          h("td", {}, h("button", { text: "เปิด", onclick: function () { episode(e.no); } }))));
+      });
+      show(h("h1", { text: "หลังบ้าน: ฟังตรวจบทถอดเสียง" }), h("p", { class: "muted", text: "เข้าใช้ในชื่อ " + d.who }), msg, newBox,
+        h("h2", { text: "ผู้ตรวจ" }), rt, h("h2", { text: "ตอน" }), et);
+    }).catch(function (e) { show(h("p", { class: "err", text: e.message })); });
+  }
+
+  function episode(no) {
+    api("/api/admin/episode/" + no).then(function (ep) {
+      var audio = h("audio", { controls: "", preload: "none", src: "/api/admin/audio/" + no });
+      var marks = {};
+      ep.marks.forEach(function (m) { (marks[m.segment_id] = marks[m.segment_id] || []).push(m.code + (m.note ? ": " + m.note : "")); });
+      var onlyMarked = h("input", { type: "checkbox" });
+      var t = h("table", {}, h("tr", {}, h("th", { text: "เวลา" }), h("th", { text: "ข้อความ" }), h("th", { text: "ผู้ตรวจแจ้ง" }), h("th", {})));
+      var trs = [];
+      ep.segments.forEach(function (sg) {
+        var cell = h("td", { class: "t", text: sg.t });
+        var tr = h("tr", { class: (marks[sg.id] ? "marked " : "") + (sg.edits ? "edited" : "") },
+          h("td", {}, h("button", { text: "▶ " + clock(sg.s), onclick: function () { audio.currentTime = Math.max(0, sg.s / 1000 - 1); audio.play(); } })),
+          cell,
+          h("td", { text: (marks[sg.id] || []).join(" | ") }),
+          h("td", {}, h("button", { text: "แก้", onclick: function () {
+            var ta = h("textarea", { rows: "3" }); ta.value = cell.textContent;
+            var orig = h("div", { class: "muted", text: "จากเครื่อง: " + sg.original });
+            var save = h("button", { text: "บันทึก", onclick: function () {
+              api("/api/admin/edit", { segment_id: sg.id, new_text: ta.value }).then(function () {
+                cell.textContent = ta.value.trim(); tr.classList.add("edited");
+              }).catch(function (e) { cell.textContent = e.message; });
+            } });
+            cell.textContent = ""; cell.appendChild(ta); cell.appendChild(orig); cell.appendChild(save);
+          } })));
+        tr.dataset.marked = marks[sg.id] ? "1" : "";
+        trs.push(tr); t.appendChild(tr);
+      });
+      onlyMarked.addEventListener("change", function () { trs.forEach(function (tr) { tr.hidden = onlyMarked.checked && !tr.dataset.marked; }); });
+
+      var at = h("div", { class: "box" }, h("b", { text: "สถานะการตรวจ: " }));
+      ep.assignments.forEach(function (a) {
+        var sel = h("select", {});
+        Object.keys(STATUS).forEach(function (k) { var o = h("option", { value: k, text: STATUS[k] }); if (k === a.status) o.selected = true; sel.appendChild(o); });
+        sel.addEventListener("change", function () { api("/api/admin/status", { reviewer_id: a.reviewer_id, episode_no: no, status: sel.value }).catch(function (e) { alertBox.textContent = e.message; }); });
+        at.appendChild(h("span", {}, " " + a.code + " ", sel, " (ถึง " + clock(a.position_ms) + ") "));
+      });
+      var alertBox = h("p", { class: "err" });
+      show(h("button", { text: "← กลับ", onclick: function () { overview(); } }),
+        h("h1", { text: "ตอนที่ " + ep.no + " " + ep.title }), alertBox, at,
+        h("p", {}, h("a", { href: "/api/admin/export/" + no, target: "_blank", rel: "noopener", text: "ส่งออก SRT ฉบับปัจจุบัน" })),
+        audio, h("label", { class: "only" }, onlyMarked, " แสดงเฉพาะบรรทัดที่ผู้ตรวจแจ้ง (" + ep.marks.length + ")"), t);
+    }).catch(function (e) { show(h("p", { class: "err", text: e.message })); });
+  }
+
+  overview();
+})();

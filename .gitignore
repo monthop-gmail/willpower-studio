@@ -8,6 +8,8 @@
 !/CLAUDE.md
 !/AI-RULES.md
 !/tools/
+!/apps/
+!/.github/
 __pycache__/
 *.pyc
 *.mp3
