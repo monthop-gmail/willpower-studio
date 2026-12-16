@@ -22,7 +22,8 @@ case "${1:-sync}" in
     "${G[@]}" checkout -- .
     ;;
   sync)
-    "${G[@]}" add -f -A -- "${CONTENT[@]}" "${EXCLUDE[@]}"
+    have=(); for d in "${CONTENT[@]}"; do [ -e "$d" ] && have+=("$d"); done  # ข้ามโฟลเดอร์ที่ยังไม่มี
+    "${G[@]}" add -f -A -- "${have[@]}" "${EXCLUDE[@]}"
     if "${G[@]}" diff --cached --quiet; then
       echo "เนื้อหาไม่มีอะไรเปลี่ยน"
     else
