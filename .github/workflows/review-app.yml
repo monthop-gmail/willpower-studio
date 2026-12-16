@@ -5,13 +5,13 @@ on:
     paths: ["apps/review/**", ".github/workflows/review-app.yml"]
   push:
     branches: [main]
-    paths: ["apps/review/**"]
+    paths: ["apps/review/**", ".github/workflows/review-app.yml"]
   workflow_dispatch:
     inputs:
       deploy:
         description: "deploy ขึ้น Cloudflare Workers หลังทดสอบผ่าน"
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -30,12 +30,15 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  # deploy เฉพาะเมื่อสั่งเอง (Run workflow แล้วติ๊ก deploy)
+  # deploy อัตโนมัติเมื่อมีการ merge เข้า main (หลังทดสอบผ่านเท่านั้น) หรือสั่ง Run workflow เอง
   # ต้องตั้ง secrets ของ repo: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
   # และตั้ง variable REVIEW_D1_DATABASE_ID เป็นรหัสฐานข้อมูล D1
   deploy:
     needs: test
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy)
+    concurrency:
+      group: review-app-deploy
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     defaults:
       run:
