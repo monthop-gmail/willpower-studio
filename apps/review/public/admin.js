@@ -51,6 +51,52 @@
     });
     return out;
   }
+  function parseSrt(text) {
+    var out = [];
+    var ms = function (t) {
+      var m = t.trim().match(/^(\d+):(\d{2}):(\d{2})[,.](\d{1,3})$/);
+      if (!m) throw new Error("เวลาไม่ถูกรูปแบบ: " + t);
+      return +m[1] * 3600000 + +m[2] * 60000 + +m[3] * 1000 + +(m[4] + "00").slice(0, 3);
+    };
+    text.replace(/^\uFEFF/, "").replace(/\r/g, "").split(/\n{2,}/).forEach(function (block) {
+      var lines = block.split("\n").filter(function (l) { return l.trim() !== ""; });
+      var ti = -1;
+      for (var i = 0; i < lines.length; i++) if (lines[i].indexOf("-->") >= 0) { ti = i; break; }
+      if (ti < 0) return;
+      var ab = lines[ti].split("-->");
+      var body = lines.slice(ti + 1).join(" ").replace(/\s+/g, " ").trim();
+      if (body) out.push({ s: ms(ab[0]), e: ms(ab[1]), t: body });
+    });
+    return out;
+  }
+
+  // นำเข้าไฟล์ NNN.srt ทีละไฟล์ตามลำดับ ไฟล์ถูกอ่านในเบราว์เซอร์แล้วส่งเข้าฐานของแอปเท่านั้น
+  function importBox() {
+    var files = h("input", { type: "file", multiple: "", accept: ".srt" });
+    var replace = h("input", { type: "checkbox" });
+    var log = h("div", { class: "muted" });
+    var btn = h("button", { text: "นำเข้า", onclick: function () {
+      var list = Array.prototype.slice.call(files.files).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+      if (!list.length) { log.textContent = "ยังไม่ได้เลือกไฟล์"; return; }
+      btn.disabled = true; log.textContent = "";
+      var line = function (t, bad) { log.appendChild(h("div", { class: bad ? "err" : "", text: t })); };
+      var next = function (i) {
+        if (i >= list.length) { btn.disabled = false; line("เสร็จ " + list.length + " ไฟล์ (กด ← กลับ หรือโหลดหน้าใหม่เพื่อดูตารางล่าสุด)"); return; }
+        var f = list[i], m = f.name.match(/^(\d{1,4})\.srt$/i);
+        if (!m) { line(f.name + ": ข้าม (ชื่อไฟล์ต้องเป็นเลขตอน เช่น 018.srt)", true); return next(i + 1); }
+        f.text().then(function (text) {
+          return api("/api/admin/import", { episode_no: +m[1], segments: parseSrt(text), replace: replace.checked });
+        }).then(function (r) {
+          var note = r.replaced ? " (แทนที่ของเดิม " + r.existing_before + " บรรทัด)" : (r.inserted < r.sent ? " (มีอยู่แล้ว ไม่ได้เขียนทับ " + (r.sent - r.inserted) + " บรรทัด)" : "");
+          line("ตอน " + r.episode_no + ": เพิ่ม " + r.inserted + " บรรทัด" + note, r.inserted === 0 && !r.replaced);
+        }).catch(function (e) { line(f.name + ": " + e.message, true); }).then(function () { next(i + 1); });
+      };
+      next(0);
+    } });
+    return h("div", { class: "box" }, h("b", { text: "นำเข้าบทถอด (ไฟล์ NNN.srt เลือกได้หลายไฟล์) " }), files, btn,
+      h("div", {}, h("label", {}, replace, " แทนที่บทถอดเดิมของตอนนั้น (ได้เฉพาะตอนที่ยังไม่มีผลตรวจหรือการแก้)")), log);
+  }
+
   var STATUS = { assigned: "ยังไม่เริ่ม", listening: "กำลังฟัง", listened: "ฟังจบแล้ว", fixed: "แก้แล้ว", verified: "ยืนยันแล้ว" };
 
   function overview(notice) {
@@ -92,7 +138,7 @@
           h("td", { text: (e.assignments || "").replace(/:(\w+)/g, function (_, s) { return " " + (STATUS[s] || s); }) }),
           h("td", {}, h("button", { text: "เปิด", onclick: function () { episode(e.no); } }))));
       });
-      show(h("h1", { text: "หลังบ้าน: ฟังตรวจบทถอดเสียง" }), h("p", { class: "muted", text: "เข้าใช้ในชื่อ " + d.who }), msg, newBox,
+      show(h("h1", { text: "หลังบ้าน: ฟังตรวจบทถอดเสียง" }), h("p", { class: "muted", text: "เข้าใช้ในชื่อ " + d.who }), msg, newBox, importBox(),
         h("h2", { text: "ผู้ตรวจ" }), rt, h("h2", { text: "ตอน" }), et);
     }).catch(function (e) { if (!e.login) show(h("p", { class: "err", text: e.message })); });
   }

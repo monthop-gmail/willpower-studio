@@ -267,6 +267,28 @@ test("ทีมเห็นผลตรวจ แก้ข้อความ (�
   assert.equal((await admin.json("/api/admin/unassign", { reviewer_id: r1.id, episode_no: 2 })).body.removed, 1);
 });
 
+test("ทีมนำเข้าบทถอดจากหลังบ้าน: ไม่เขียนทับ และแทนที่ได้เฉพาะตอนที่ยังไม่มีผลตรวจ", async () => {
+  const mk = (n, tag) => Array.from({ length: n }, (_, i) => ({ s: i * 2000, e: i * 2000 + 1500, t: `บรรทัดสมมติ${tag} ${i + 1}` }));
+  let r = await admin.json("/api/admin/import", { episode_no: 5, segments: mk(120, "ก") });
+  assert.deepEqual([r.status, r.body.inserted, r.body.existing_before], [200, 120, 0]);
+  let ep = (await admin.json("/api/admin/episode/5")).body;
+  assert.equal(ep.segments.length, 120);
+  assert.deepEqual([ep.segments[119].idx, ep.segments[119].s, ep.segments[119].t, ep.duration_ms], [120, 238000, "บรรทัดสมมติก 120", 239500]);
+  r = await admin.json("/api/admin/import", { episode_no: 5, segments: mk(120, "ข") });
+  assert.deepEqual([r.body.inserted, r.body.existing_before], [0, 120], "นำเข้าซ้ำไม่เขียนทับ");
+  assert.equal((await admin.json("/api/admin/episode/5")).body.segments[0].t, "บรรทัดสมมติก 1");
+  r = await admin.json("/api/admin/import", { episode_no: 5, segments: mk(60, "ค"), replace: true });
+  assert.deepEqual([r.body.inserted, r.body.replaced], [60, true]);
+  ep = (await admin.json("/api/admin/episode/5")).body;
+  assert.deepEqual([ep.segments.length, ep.segments[0].t], [60, "บรรทัดสมมติค 1"]);
+  // ตอน 1 มีผลตรวจและการแก้แล้ว
+  assert.equal((await admin.json("/api/admin/import", { episode_no: 1, segments: mk(3, "ง"), replace: true })).status, 409);
+  assert.equal((await admin.json("/api/admin/episode/1")).body.segments[1].t, "ข้อความสมมติที่แก้แล้ว");
+  for (const bad of [{ episode_no: 0, segments: mk(1, "") }, { episode_no: 6, segments: [] }, { episode_no: 6, segments: [{ s: 5, e: 1, t: "x" }] }, { episode_no: 6, segments: [{ s: 0, e: 1, t: "  " }] }]) {
+    assert.equal((await admin.json("/api/admin/import", bad)).status, 400);
+  }
+});
+
 test("ปิดลิงก์ และออกลิงก์ใหม่", async () => {
   assert.equal((await admin.json(`/api/admin/reviewers/${r1.id}/revoke`, {})).status, 200);
   assert.equal((await r1.c.json("/api/me")).status, 401);
