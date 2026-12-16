@@ -79,6 +79,7 @@ def main():
     ap.add_argument("--prompt-file", help="รายการคำศัพท์ (บาลี ชื่อเฉพาะ) ส่งเป็น prompt นำ")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--beams", type=int, default=1)
+    ap.add_argument("--skip-existing", action="store_true", help="ข้ามไฟล์ที่มี .srt ใน --out แล้ว (รันต่อหลังหยุดกลางทาง)")
     ap.add_argument("--max-seg", type=float, default=15.0, help="ความยาวสูงสุดต่อช่วง (วินาที)")
     a = ap.parse_args()
 
@@ -103,6 +104,8 @@ def main():
     print(f"โหลดโมเดล {a.model} บน {dev} ใช้ {time.time()-t0:.0f} วินาที", flush=True)
 
     for path in map(pathlib.Path, a.audio):
+        if a.skip_existing and (out / f"{path.stem}.srt").exists():
+            continue
         t1 = time.time()
         wav = load_audio(path, a.denoise)
         dur = len(wav) / SR
