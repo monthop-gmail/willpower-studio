@@ -198,7 +198,7 @@ async function reviewerApi(request, env, url, reviewer) {
     if (b.on === false) {
       await env.DB.prepare("DELETE FROM marks WHERE segment_id = ? AND reviewer_id = ?").bind(segId, reviewer.id).run();
     } else {
-      const note = typeof b.note === "string" ? b.note.slice(0, 500) : null;
+      const note = typeof b.note === "string" ? b.note.slice(0, 2000) : null;
       await env.DB.prepare(
         `INSERT INTO marks (segment_id, reviewer_id, note) VALUES (?, ?, COALESCE(?, ''))
          ON CONFLICT(segment_id, reviewer_id) DO UPDATE SET note = COALESCE(?, marks.note)`,

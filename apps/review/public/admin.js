@@ -147,26 +147,34 @@
     api("/api/admin/episode/" + no).then(function (ep) {
       var audio = h("audio", { controls: "", preload: "none", src: "/api/admin/audio/" + no });
       var marks = {};
-      ep.marks.forEach(function (m) { (marks[m.segment_id] = marks[m.segment_id] || []).push(m.code + (m.note ? ": " + m.note : "")); });
+      ep.marks.forEach(function (m) { (marks[m.segment_id] = marks[m.segment_id] || []).push(m); });
       var onlyMarked = h("input", { type: "checkbox" });
       var t = h("table", {}, h("tr", {}, h("th", { text: "เวลา" }), h("th", { text: "ข้อความ" }), h("th", { text: "ผู้ตรวจแจ้ง" }), h("th", {})));
       var trs = [];
       ep.segments.forEach(function (sg) {
         var cell = h("td", { class: "t", text: sg.t });
+        // เปิดช่องแก้ โดยเริ่มจากข้อความปัจจุบัน หรือจากคำที่ผู้ตรวจเสนอ (ทีมฟังยืนยันก่อนกดบันทึกเสมอ)
+        var openEdit = function (start) {
+          var current = cell.dataset.text || sg.t;
+          var ta = h("textarea", { rows: "3" }); ta.value = start || current;
+          var info = h("div", { class: "muted", text: "ตอนนี้: " + current + (sg.original !== current ? " | จากเครื่อง: " + sg.original : "") });
+          var save = h("button", { text: "บันทึก", onclick: function () {
+            api("/api/admin/edit", { segment_id: sg.id, new_text: ta.value }).then(function () {
+              cell.dataset.text = ta.value.trim(); cell.textContent = cell.dataset.text; tr.classList.add("edited");
+            }).catch(function (e) { info.textContent = e.message; info.className = "err"; });
+          } });
+          var cancel = h("button", { text: "ยกเลิก", onclick: function () { cell.textContent = current; } });
+          cell.textContent = ""; cell.appendChild(ta); cell.appendChild(info); cell.appendChild(save); cell.appendChild(cancel);
+        };
+        var noteCell = h("td", {});
+        (marks[sg.id] || []).forEach(function (m) {
+          noteCell.appendChild(h("div", {}, h("b", { text: m.code + (m.note ? ": " : " (แจ้งว่าไม่ตรง)") }), m.note || "", " ",
+            m.note ? h("button", { text: "ใช้คำนี้", onclick: function () { openEdit(m.note); } }) : null));
+        });
         var tr = h("tr", { class: (marks[sg.id] ? "marked " : "") + (sg.edits ? "edited" : "") },
           h("td", {}, h("button", { text: "▶ " + clock(sg.s), onclick: function () { audio.currentTime = Math.max(0, sg.s / 1000 - 1); audio.play(); } })),
-          cell,
-          h("td", { text: (marks[sg.id] || []).join(" | ") }),
-          h("td", {}, h("button", { text: "แก้", onclick: function () {
-            var ta = h("textarea", { rows: "3" }); ta.value = cell.textContent;
-            var orig = h("div", { class: "muted", text: "จากเครื่อง: " + sg.original });
-            var save = h("button", { text: "บันทึก", onclick: function () {
-              api("/api/admin/edit", { segment_id: sg.id, new_text: ta.value }).then(function () {
-                cell.textContent = ta.value.trim(); tr.classList.add("edited");
-              }).catch(function (e) { cell.textContent = e.message; });
-            } });
-            cell.textContent = ""; cell.appendChild(ta); cell.appendChild(orig); cell.appendChild(save);
-          } })));
+          cell, noteCell,
+          h("td", {}, h("button", { text: "แก้", onclick: function () { openEdit(""); } })));
         tr.dataset.marked = marks[sg.id] ? "1" : "";
         trs.push(tr); t.appendChild(tr);
       });
