@@ -25,9 +25,8 @@
 
 ## ติดตั้งครั้งแรก (ทำฝั่งเจ้าของบัญชี Cloudflare / Google)
 
-1. **D1**: `npx wrangler d1 create willpower-review` แล้วนำ `database_id` ไปใส่ใน `wrangler.toml`
-   (หรือตั้งเป็น variable `REVIEW_D1_DATABASE_ID` ของ repo ถ้า deploy ผ่าน GitHub Actions)
-   จากนั้น `npm run migrate:remote`
+1. **D1**: สร้างแล้ว (`willpower-review`, รหัสอยู่ใน `wrangler.toml`) ตารางจะถูกสร้างตอน deploy ครั้งแรก
+   หรือสั่งเอง `npm run migrate:remote`
 2. **Google service account**: สร้างในโปรเจกต์ Google Cloud เปิด Drive API
    แล้ว **แชร์โฟลเดอร์ไฟล์เสียงให้อีเมลของ service account เป็น "ผู้มีสิทธิ์อ่าน"** (ไม่ต้องแชร์โฟลเดอร์อื่น)
    ตั้งค่าลับ: `npx wrangler secret put GOOGLE_SA_JSON` (วาง JSON ทั้งไฟล์)

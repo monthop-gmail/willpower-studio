@@ -14,8 +14,8 @@ html_handling = "none"
 [[d1_databases]]
 binding = "DB"
 database_name = "willpower-review"
-# ใส่ database_id จริงหลังสร้างฐานข้อมูล: wrangler d1 create willpower-review
-database_id = "00000000-0000-0000-0000-000000000000"
+# รหัสฐานข้อมูล D1 (ไม่ใช่ค่าลับ ใช้ไม่ได้ถ้าไม่มีสิทธิ์ในบัญชี Cloudflare)
+database_id = "adb472d5-aad3-4a18-95e9-bb443a22f509"
 migrations_dir = "migrations"
 
 [vars]
