@@ -74,6 +74,7 @@
   function importBox() {
     var files = h("input", { type: "file", multiple: "", accept: ".srt" });
     var replace = h("input", { type: "checkbox" });
+    var old = h("input", { type: "checkbox" });
     var log = h("div", { class: "muted" });
     var btn = h("button", { text: "นำเข้า", onclick: function () {
       var list = Array.prototype.slice.call(files.files).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -85,7 +86,7 @@
         var f = list[i], m = f.name.match(/^(\d{1,4})\.srt$/i);
         if (!m) { line(f.name + ": ข้าม (ชื่อไฟล์ต้องเป็นเลขตอน เช่น 018.srt)", true); return next(i + 1); }
         f.text().then(function (text) {
-          return api("/api/admin/import", { episode_no: +m[1], segments: parseSrt(text), replace: replace.checked });
+          return api("/api/admin/import", { episode_no: +m[1], segments: parseSrt(text), replace: replace.checked, source: old.checked ? "old" : "asr" });
         }).then(function (r) {
           var note = r.replaced ? " (แทนที่ของเดิม " + r.existing_before + " บรรทัด)" : (r.inserted < r.sent ? " (มีอยู่แล้ว ไม่ได้เขียนทับ " + (r.sent - r.inserted) + " บรรทัด)" : "");
           line("ตอน " + r.episode_no + ": เพิ่ม " + r.inserted + " บรรทัด" + note, r.inserted === 0 && !r.replaced);
@@ -94,7 +95,8 @@
       next(0);
     } });
     return h("div", { class: "box" }, h("b", { text: "นำเข้าบทถอด (ไฟล์ NNN.srt เลือกได้หลายไฟล์) " }), files, btn,
-      h("div", {}, h("label", {}, replace, " แทนที่บทถอดเดิมของตอนนั้น (ได้เฉพาะตอนที่ยังไม่มีผลตรวจหรือการแก้)")), log);
+      h("div", {}, h("label", {}, replace, " แทนที่บทถอดเดิมของตอนนั้น (ได้เฉพาะตอนที่ยังไม่มีผลตรวจหรือการแก้)")),
+      h("div", {}, h("label", {}, old, " ไฟล์เป็นบทถอดเดิมของจิตอาสาปี 2563 (seg7_old) ไม่ติ๊ก = ถอดด้วยเครื่อง")), log);
   }
 
   var STATUS = { assigned: "ยังไม่เริ่ม", listening: "กำลังฟัง", listened: "ฟังจบแล้ว", fixed: "แก้แล้ว", verified: "ยืนยันแล้ว" };
@@ -137,10 +139,11 @@
             } }))));
       });
 
-      var et = h("table", {}, h("tr", {}, h("th", { text: "ตอน" }), h("th", { text: "ชื่อ" }), h("th", { text: "บรรทัด" }), h("th", { text: "เสียง" }), h("th", { text: "ไม่ตรง" }), h("th", { text: "ผู้ตรวจ" }), h("th", {})));
+      var et = h("table", {}, h("tr", {}, h("th", { text: "ตอน" }), h("th", { text: "ชื่อ" }), h("th", { text: "บรรทัด" }), h("th", { text: "ข้อความจาก" }), h("th", { text: "เสียง" }), h("th", { text: "ไม่ตรง" }), h("th", { text: "ผู้ตรวจ" }), h("th", {})));
       d.episodes.forEach(function (e) {
         et.appendChild(h("tr", {},
           h("td", { text: String(e.no) }), h("td", { text: e.title }), h("td", { text: String(e.segments) }),
+          h("td", { class: e.text_source === "old" ? "old" : "", text: e.text_source === "old" ? "บทเดิม 2563" : "เครื่อง" }),
           h("td", { text: e.has_audio ? "มี" : "ไม่มี" }), h("td", { text: String(e.marks) }),
           h("td", { text: (e.assignments || "").replace(/:(\w+)/g, function (_, s) { return " " + (STATUS[s] || s); }) }),
           h("td", {}, h("button", { text: "เปิด", onclick: function () { episode(e.no); } }))));

@@ -101,6 +101,7 @@
         nodes.push(h("button", { class: "card" + (done ? " done" : ""), onclick: function () { playerView(ep.no); } },
           h("span", { class: "no", text: "ตอนที่ " + ep.no + " " }),
           h("span", { text: ep.title || "" }),
+          ep.text_source === "old" ? h("span", { class: "badge", text: "มีบทถอดเดิม ปี 2563 ตรวจได้เร็ว" }) : null,
           h("span", { class: "st lines", text: ep.segments + " บรรทัด" + (ep.duration_ms ? " · ยาว " + Math.round(ep.duration_ms / 60000) + " นาที" : "") }),
           done ? h("span", { class: "st ok", text: "✓ ฟังจบแล้ว ขอบพระคุณ" }) : h("span", { class: "st", text: statusText(ep) }),
           ep.marks ? h("span", { class: "st", text: "แตะบรรทัดที่ไม่ตรงไว้ " + ep.marks + " บรรทัด" }) : null));
