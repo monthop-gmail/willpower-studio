@@ -54,3 +54,6 @@ a.help { display:block; text-align:center; margin: 20px 0; padding: 14px; border
 .seg .saved { flex-basis: 100%; }
 .card .lines { color:#6b6456; font-size:.9rem; }
 button.logout { margin-top: 8px; }
+.topbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding-bottom:10px; border-bottom:2px solid var(--line); }
+.topbar .who { flex:1 1 100%; color:#6b6456; }
+.topbar .tb { flex:1; min-height:52px; display:flex; align-items:center; justify-content:center; padding:8px 14px; border:2px solid var(--line); border-radius:14px; background:#fff; color:var(--ink); font-weight:400; text-decoration:none; }
