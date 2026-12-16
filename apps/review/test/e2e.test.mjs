@@ -185,6 +185,7 @@ test("ล็อกอิน: ลิงก์ผิด/รหัสผิดไ�
   assert.deepEqual(me.episodes.map((e) => [e.no, e.status]), [[1, "assigned"], [2, "assigned"]]);
   assert.ok(me.episodes.every((e) => Number.isInteger(e.segments)), "มีจำนวนบรรทัดของแต่ละตอน");
   assert.ok(me.episodes[0].segments > 0);
+  assert.ok(me.episodes.every((e) => e.text_source === "asr" || e.text_source === "old"));
 });
 
 test("ใส่รหัสผิดเกินกำหนดถูกพักลิงก์ แม้ใส่ถูกทีหลัง", async () => {
@@ -292,6 +293,10 @@ test("ทีมนำเข้าบทถอดจากหลังบ้า�
   // ตอน 1 มีผลตรวจและการแก้แล้ว
   assert.equal((await admin.json("/api/admin/import", { episode_no: 1, segments: mk(3, "ง"), replace: true })).status, 409);
   assert.equal((await admin.json("/api/admin/episode/1")).body.segments[1].t, "ข้อความสมมติที่แก้แล้ว");
+  assert.equal((await admin.json("/api/admin/import", { episode_no: 7, segments: mk(2, "จ"), source: "old" })).status, 200);
+  const ov = (await admin.json("/api/admin/overview")).body.episodes;
+  assert.equal(ov.find((e) => e.no === 7).text_source, "old");
+  assert.equal(ov.find((e) => e.no === 1).text_source, "asr");
   for (const bad of [{ episode_no: 0, segments: mk(1, "") }, { episode_no: 6, segments: [] }, { episode_no: 6, segments: [{ s: 5, e: 1, t: "x" }] }, { episode_no: 6, segments: [{ s: 0, e: 1, t: "  " }] }]) {
     assert.equal((await admin.json("/api/admin/import", bad)).status, 400);
   }

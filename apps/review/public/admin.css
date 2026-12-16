@@ -17,3 +17,4 @@ input[type=text] { padding: 4px 6px; }
 textarea { width: 100%; }
 .only { margin: 8px 0; }
 audio { width: 100%; position: sticky; top: 0; }
+td.old { color:#1f6b3a; font-weight:700; }

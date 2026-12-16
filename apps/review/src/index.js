@@ -153,7 +153,7 @@ async function reviewerApi(request, env, url, reviewer) {
 
   if (path === "/api/me" && method === "GET") {
     const rows = await env.DB.prepare(
-      `SELECT a.episode_no AS no, e.title, e.duration_ms, a.status, a.position_ms,
+      `SELECT a.episode_no AS no, e.title, e.duration_ms, e.text_source, a.status, a.position_ms,
               (SELECT COUNT(*) FROM segments g WHERE g.episode_no = a.episode_no) AS segments,
               (SELECT COUNT(*) FROM marks k JOIN segments s ON s.id = k.segment_id
                 WHERE s.episode_no = a.episode_no AND k.reviewer_id = a.reviewer_id) AS marks
@@ -271,7 +271,7 @@ async function adminApi(request, env, url, who) {
        FROM reviewers r ORDER BY r.id`,
     ).all();
     const episodes = await env.DB.prepare(
-      `SELECT e.no, e.title, e.duration_ms, e.drive_file_id != '' AS has_audio,
+      `SELECT e.no, e.title, e.duration_ms, e.text_source, e.drive_file_id != '' AS has_audio,
               (SELECT COUNT(*) FROM segments s WHERE s.episode_no = e.no) AS segments,
               (SELECT COUNT(*) FROM marks k JOIN segments s ON s.id = k.segment_id WHERE s.episode_no = e.no) AS marks,
               (SELECT GROUP_CONCAT(r.code || ':' || a.status, ', ') FROM assignments a JOIN reviewers r ON r.id = a.reviewer_id
@@ -402,6 +402,9 @@ async function adminApi(request, env, url, who) {
       await env.DB.prepare("DELETE FROM segments WHERE episode_no = ?").bind(no).run();
     }
     await env.DB.prepare("INSERT OR IGNORE INTO episodes (no) VALUES (?)").bind(no).run();
+    if (b.source === "asr" || b.source === "old") {
+      await env.DB.prepare("UPDATE episodes SET text_source = ? WHERE no = ?").bind(b.source, no).run();
+    }
     const ins = env.DB.prepare(
       "INSERT INTO segments (episode_no, idx, start_ms, end_ms, text) VALUES (?, ?, ?, ?, ?) ON CONFLICT(episode_no, idx) DO NOTHING",
     );
