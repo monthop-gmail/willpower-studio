@@ -359,6 +359,43 @@ async function adminApi(request, env, url, who) {
     return json({ ...ep, segments: segs.results, marks: marks.results, assignments: assigns.results });
   }
 
+  // นำเข้าบทถอดของหนึ่งตอน (หน้าหลังบ้านอ่านไฟล์ SRT แล้วส่งมาเป็นรายการบรรทัด)
+  // ปกติไม่เขียนทับบรรทัดที่มีอยู่ ถ้าสั่ง replace จะแทนทั้งตอน ได้เฉพาะตอนที่ยังไม่มีผลตรวจหรือการแก้
+  if (path === "/api/admin/import" && method === "POST") {
+    const b = await readJson(request);
+    const no = Number.isInteger(b.episode_no) && b.episode_no > 0 && b.episode_no < 10000 ? b.episode_no : 0;
+    const segs = Array.isArray(b.segments) ? b.segments : [];
+    if (!no || !segs.length || segs.length > 3000) return fail(400, "bad_request", "ต้องระบุเลขตอนและบรรทัด (ไม่เกิน 3000 บรรทัด)");
+    const clean = [];
+    for (const g of segs) {
+      const t = typeof g.t === "string" ? g.t.trim() : "";
+      if (!Number.isInteger(g.s) || !Number.isInteger(g.e) || g.s < 0 || g.e < g.s || !t || t.length > 2000) {
+        return fail(400, "bad_segment", "รูปแบบบรรทัดไม่ถูกต้อง (บรรทัดที่ " + (clean.length + 1) + ")");
+      }
+      clean.push({ s: g.s, e: g.e, t });
+    }
+    const before = (await env.DB.prepare("SELECT COUNT(*) AS n FROM segments WHERE episode_no = ?").bind(no).first()).n;
+    if (b.replace === true && before > 0) {
+      const used = await env.DB.prepare(
+        `SELECT (SELECT COUNT(*) FROM marks k JOIN segments s ON s.id = k.segment_id WHERE s.episode_no = ?1) +
+                (SELECT COUNT(*) FROM edits e JOIN segments s ON s.id = e.segment_id WHERE s.episode_no = ?1) AS n`,
+      ).bind(no).first();
+      if (used.n > 0) return fail(409, "in_use", "ตอนนี้มีผลตรวจหรือการแก้แล้ว แทนที่ไม่ได้");
+      await env.DB.prepare("DELETE FROM segments WHERE episode_no = ?").bind(no).run();
+    }
+    await env.DB.prepare("INSERT OR IGNORE INTO episodes (no) VALUES (?)").bind(no).run();
+    const ins = env.DB.prepare(
+      "INSERT INTO segments (episode_no, idx, start_ms, end_ms, text) VALUES (?, ?, ?, ?, ?) ON CONFLICT(episode_no, idx) DO NOTHING",
+    );
+    let inserted = 0;
+    for (let i = 0; i < clean.length; i += 50) {
+      const res = await env.DB.batch(clean.slice(i, i + 50).map((g, k) => ins.bind(no, i + k + 1, g.s, g.e, g.t)));
+      for (const r of res) inserted += r.meta.changes;
+    }
+    await env.DB.prepare("UPDATE episodes SET duration_ms = ? WHERE no = ? AND duration_ms = 0").bind(clean[clean.length - 1].e, no).run();
+    return json({ ok: true, episode_no: no, sent: clean.length, inserted, existing_before: before, replaced: b.replace === true && before > 0 });
+  }
+
   if (path === "/api/admin/edit" && method === "POST") {
     const b = await readJson(request);
     const text = typeof b.new_text === "string" ? b.new_text.trim().slice(0, 2000) : "";
