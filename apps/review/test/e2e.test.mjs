@@ -143,7 +143,25 @@ test("หน้าเว็บ: หัวกันค้นหา และไ�
   assert.equal(page.status, 200);
   assert.match(page.headers.get("x-robots-tag"), /noindex/);
   assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
-  assert.match(await page.text(), /reviewer\.js/);
+  const html = await page.text();
+  assert.match(html, /reviewer\.js/);
+  assert.match(html, /rel="manifest" href="\?manifest=1"/);
+  // ติดตั้งลงหน้าจอ: manifest ชี้กลับมาที่ลิงก์เดียวกัน และไอคอนเปิดได้
+  const tok = "x".repeat(43);
+  const mf = await fetch(`${BASE}/r/${tok}?manifest=1`);
+  assert.equal(mf.status, 200);
+  assert.match(mf.headers.get("content-type"), /manifest\+json/);
+  const m = await mf.json();
+  assert.deepEqual([m.start_url, m.scope, m.display], [`/r/${tok}`, "/", "standalone"]);
+  for (const ic of m.icons) {
+    const r = await fetch(BASE + ic.src);
+    assert.equal(r.status, 200, ic.src);
+    assert.equal(r.headers.get("content-type"), "image/png");
+    const b = Buffer.from(await r.arrayBuffer());
+    assert.equal(b.readUInt32BE(16), parseInt(ic.sizes, 10), "ขนาดไอคอนตรงกับที่ประกาศ");
+  }
+  assert.equal((await fetch(`${BASE}/icon-180.png`)).status, 200);
+  assert.equal((await fetch(`${BASE}/icon-999.png`)).status, 404);
   assert.equal((await fetch(`${BASE}/robots.txt`).then((r) => r.text())).includes("Disallow: /"), true);
   const home = await fetch(`${BASE}/`);
   assert.equal(home.status, 200);

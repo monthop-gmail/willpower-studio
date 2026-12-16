@@ -33,6 +33,25 @@ async function route(request, env) {
   // หน้าแรก: คำอนุโมทนาและวิธีใช้งาน (ไม่มีข้อมูลใด ๆ ของระบบ)
   if (method === "GET" && path === "/") return asset(request, env, "/home.html");
   if (method === "GET" && /^\/r\/[A-Za-z0-9_-]{20,}$/.test(path)) {
+    // ข้อมูลสำหรับ "ติดตั้งลงหน้าจอ" (PWA): ให้แอปที่ติดตั้งเปิดกลับมาที่ลิงก์ส่วนตัวของเครื่องนั้น
+    // ไม่บอกว่าลิงก์ใช้ได้หรือไม่ และไม่มีข้อมูลอื่นนอกจากที่อยู่ที่ผู้ใช้ถืออยู่แล้ว
+    if (url.searchParams.has("manifest")) {
+      return new Response(JSON.stringify({
+        name: "ฟังตรวจบทถอดเสียง",
+        short_name: "ฟังตรวจ",
+        lang: "th",
+        start_url: path,
+        scope: "/",
+        display: "standalone",
+        background_color: "#fbf8f1",
+        theme_color: "#1f6b3a",
+        icons: [
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      }), { headers: { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "private, no-store" } });
+    }
     // ส่งหน้าเดียวกันเสมอ ไม่บอกว่าลิงก์ใช้ได้หรือไม่ จนกว่าจะใส่รหัสผ่าน
     return asset(request, env, "/reviewer.html");
   }
@@ -42,6 +61,7 @@ async function route(request, env) {
     return asset(request, env, "/admin.html");
   }
   if (method === "GET" && /^\/(reviewer|admin|home)\.(js|css)$/.test(path)) return env.ASSETS.fetch(request);
+  if (method === "GET" && /^\/icon-(180|192|512)\.png$/.test(path)) return env.ASSETS.fetch(request);
 
   // ---------- API ของทีม (หลัง Cloudflare Access) ----------
   if (path.startsWith("/api/admin/")) {
