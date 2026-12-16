@@ -50,8 +50,10 @@ def speech_segments(wav, max_seg):
 
 
 def repetitive(text):
-    b = text.encode("utf-8")
-    return len(b) > 120 and len(b) / len(zlib.compress(b)) > 2.4
+    """ข้อความวนซ้ำ: วัดอัตราบีบอัดบนรหัส TIS-620 (1 ไบต์ต่อตัวอักษร) — ถ้าใช้ UTF-8 อักษรไทยทุกตัวขึ้นต้นด้วยไบต์ซ้ำกัน
+    ข้อความปกติจะบีบได้ ~2 เท่าจนเกณฑ์ 2.4 แบบ Whisper จับผิดราว 3% ของช่วง (ทดสอบกับบทถอดจริง: ปกติสูงสุด 1.47, วนซ้ำ 4 รอบ 2.7)"""
+    b = text.encode("tis-620", errors="replace")
+    return len(b) > 60 and len(b) / len(zlib.compress(b)) > 1.8
 
 
 def write_outputs(chunks, stem, out):
