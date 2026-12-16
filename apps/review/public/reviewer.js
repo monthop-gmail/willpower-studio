@@ -94,6 +94,7 @@
           done ? h("span", { class: "st ok", text: "✓ ฟังจบแล้ว ขอบพระคุณ" }) : h("span", { class: "st", text: statusText(ep) }),
           ep.marks ? h("span", { class: "st", text: "แตะบรรทัดที่ไม่ตรงไว้ " + ep.marks + " บรรทัด" }) : null));
       });
+      nodes.push(h("a", { class: "help", href: "/", text: "อ่านวิธีใช้งาน" }));
       show.apply(null, nodes);
     }).catch(function (e) { if (e.shown) show(h("p", { class: "err", text: e.message })); });
   }

@@ -44,3 +44,8 @@ label.check input { width: 28px; height: 28px; }
 .bar .time { text-align:center; font-variant-numeric: tabular-nums; margin-bottom:6px; }
 progress { width:100%; height: 14px; accent-color: var(--go); }
 .top { display:flex; gap:12px; align-items:center; }
+.guide h2 { margin-top: 28px; }
+.steps { padding-left: 1.4em; margin: 8px 0; }
+.steps li { margin: 12px 0; }
+a.help { display:block; text-align:center; margin: 20px 0; padding: 14px; border:2px solid var(--line); border-radius:14px; background:#fff; color:var(--ink); }
+[hidden] { display:none !important; }

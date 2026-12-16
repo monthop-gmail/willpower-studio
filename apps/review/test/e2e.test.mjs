@@ -145,7 +145,13 @@ test("หน้าเว็บ: หัวกันค้นหา และไ�
   assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
   assert.match(await page.text(), /reviewer\.js/);
   assert.equal((await fetch(`${BASE}/robots.txt`).then((r) => r.text())).includes("Disallow: /"), true);
-  assert.equal((await fetch(`${BASE}/`)).status, 404);
+  const home = await fetch(`${BASE}/`);
+  assert.equal(home.status, 200);
+  assert.match(home.headers.get("x-robots-tag"), /noindex/);
+  assert.match(await home.text(), /อนุโมทนา[\s\S]*วิธีใช้งาน/);
+  assert.equal((await fetch(`${BASE}/home.js`)).status, 200);
+  assert.equal((await fetch(`${BASE}/home.html`)).status, 404);
+  assert.equal((await fetch(`${BASE}/nothing`)).status, 404);
   assert.equal((await fetch(`${BASE}/reviewer.html`)).status, 404);
   for (const p of ["/api/me", "/api/episode/1", "/api/audio/1"]) assert.equal((await fetch(BASE + p)).status, 401, p);
 });

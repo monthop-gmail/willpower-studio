@@ -30,6 +30,8 @@ async function route(request, env) {
   if (path === "/favicon.ico") return new Response(null, { status: 204 });
 
   // ---------- หน้าเว็บ ----------
+  // หน้าแรก: คำอนุโมทนาและวิธีใช้งาน (ไม่มีข้อมูลใด ๆ ของระบบ)
+  if (method === "GET" && path === "/") return asset(request, env, "/home.html");
   if (method === "GET" && /^\/r\/[A-Za-z0-9_-]{20,}$/.test(path)) {
     // ส่งหน้าเดียวกันเสมอ ไม่บอกว่าลิงก์ใช้ได้หรือไม่ จนกว่าจะใส่รหัสผ่าน
     return asset(request, env, "/reviewer.html");
@@ -39,7 +41,7 @@ async function route(request, env) {
     if (!env.ADMIN_PASSWORD && !(await adminIdentity(request, env))) return new Response("Forbidden", { status: 403 });
     return asset(request, env, "/admin.html");
   }
-  if (method === "GET" && /^\/(reviewer|admin)\.(js|css)$/.test(path)) return env.ASSETS.fetch(request);
+  if (method === "GET" && /^\/(reviewer|admin|home)\.(js|css)$/.test(path)) return env.ASSETS.fetch(request);
 
   // ---------- API ของทีม (หลัง Cloudflare Access) ----------
   if (path.startsWith("/api/admin/")) {
