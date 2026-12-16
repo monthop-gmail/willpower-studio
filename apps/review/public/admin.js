@@ -24,10 +24,22 @@
     if (body) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
     return fetch(path, opt).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (d) {
+        if (res.status === 401 && d.error === "admin_login") { loginView(); var e = new Error(""); e.login = true; throw e; }
         if (!res.ok) throw new Error(d.message || ("ผิดพลาด " + res.status));
         return d;
       });
     });
+  }
+  function loginView() {
+    var err = h("p", { class: "err" });
+    var pw = h("input", { type: "password", autocomplete: "current-password", "aria-label": "รหัสผ่านหลังบ้าน" });
+    show(h("h1", { text: "หลังบ้าน: ฟังตรวจบทถอดเสียง" }),
+      h("form", { class: "box", onsubmit: function (ev) {
+        ev.preventDefault();
+        fetch("/api/admin/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw.value }) })
+          .then(function (r) { return r.json().then(function (d) { if (r.ok) overview(); else err.textContent = d.message || "เข้าไม่ได้"; }); })
+          .catch(function () { err.textContent = "ระบบขัดข้อง ลองใหม่อีกครั้ง"; });
+      } }, h("p", { text: "รหัสผ่านหลังบ้าน (สำหรับทีม)" }), pw, " ", h("button", { type: "submit", text: "เข้าใช้งาน" }), err));
   }
   function clock(ms) { var s = Math.floor(ms / 1000), m = Math.floor(s / 60); return m + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
   function parseEpisodes(str) {
@@ -82,7 +94,7 @@
       });
       show(h("h1", { text: "หลังบ้าน: ฟังตรวจบทถอดเสียง" }), h("p", { class: "muted", text: "เข้าใช้ในชื่อ " + d.who }), msg, newBox,
         h("h2", { text: "ผู้ตรวจ" }), rt, h("h2", { text: "ตอน" }), et);
-    }).catch(function (e) { show(h("p", { class: "err", text: e.message })); });
+    }).catch(function (e) { if (!e.login) show(h("p", { class: "err", text: e.message })); });
   }
 
   function episode(no) {
@@ -126,7 +138,7 @@
         h("h1", { text: "ตอนที่ " + ep.no + " " + ep.title }), alertBox, at,
         h("p", {}, h("a", { href: "/api/admin/export/" + no, target: "_blank", rel: "noopener", text: "ส่งออก SRT ฉบับปัจจุบัน" })),
         audio, h("label", { class: "only" }, onlyMarked, " แสดงเฉพาะบรรทัดที่ผู้ตรวจแจ้ง (" + ep.marks.length + ")"), t);
-    }).catch(function (e) { show(h("p", { class: "err", text: e.message })); });
+    }).catch(function (e) { if (!e.login) show(h("p", { class: "err", text: e.message })); });
   }
 
   overview();

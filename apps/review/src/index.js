@@ -1,7 +1,7 @@
 // แอปฟังตรวจบทถอดเสียง: ผู้ตรวจฟังเสียงแล้วแตะบรรทัดที่ไม่ตรง ทีมแก้ตามหลัง
 // - เสียงอยู่บน Google Drive (สตรีมผ่าน Worker หลังตรวจสิทธิ์)
 // - บทถอดที่ใช้ตรวจและผลการตรวจอยู่ใน D1
-import { adminIdentity } from "./access.js";
+import { ADMIN_COOKIE, adminCookieValue, adminIdentity } from "./access.js";
 import { streamDriveAudio } from "./drive.js";
 import { fail, getCookie, json, msToSrt, randomToken, readJson, safeEqual, sha256hex, withSecurity } from "./util.js";
 
@@ -35,15 +35,20 @@ async function route(request, env) {
     return asset(request, env, "/reviewer.html");
   }
   if (method === "GET" && (path === "/admin" || path === "/admin/")) {
-    if (!(await adminIdentity(request, env))) return new Response("Forbidden", { status: 403 });
+    // ถ้าตั้ง ADMIN_PASSWORD ไว้ ส่งหน้าเปล่าให้ไปใส่รหัส (หน้าไม่มีข้อมูลใด ๆ จนกว่าจะล็อกอิน)
+    if (!env.ADMIN_PASSWORD && !(await adminIdentity(request, env))) return new Response("Forbidden", { status: 403 });
     return asset(request, env, "/admin.html");
   }
   if (method === "GET" && /^\/(reviewer|admin)\.(js|css)$/.test(path)) return env.ASSETS.fetch(request);
 
   // ---------- API ของทีม (หลัง Cloudflare Access) ----------
   if (path.startsWith("/api/admin/")) {
+    if (path === "/api/admin/login" && method === "POST") return adminLogin(request, env);
+    if (path === "/api/admin/logout" && method === "POST") {
+      return json({ ok: true }, 200, { "Set-Cookie": `${ADMIN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict` });
+    }
     const who = await adminIdentity(request, env);
-    if (!who) return fail(403, "forbidden", "ไม่มีสิทธิ์");
+    if (!who) return env.ADMIN_PASSWORD ? fail(401, "admin_login", "กรุณาใส่รหัสผ่านหลังบ้าน") : fail(403, "forbidden", "ไม่มีสิทธิ์");
     return adminApi(request, env, url, who);
   }
 
@@ -99,6 +104,27 @@ async function login(request, env) {
   return json({ ok: true, code: reviewer.code }, 200, {
     "Set-Cookie": `${COOKIE}=${sid}; Path=/; Max-Age=${days * 86400}; HttpOnly; Secure; SameSite=Lax`,
   });
+}
+
+// ล็อกอินหลังบ้านด้วยรหัสผ่าน: จำกัดการเดาทั้งรายเครือข่ายต้นทางและรวมทั้งระบบ
+async function adminLogin(request, env) {
+  if (!env.ADMIN_PASSWORD) return fail(403, "forbidden", "ไม่มีสิทธิ์");
+  const body = await readJson(request);
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!password) return fail(400, "bad_request", "กรุณาใส่รหัสผ่าน");
+  const ipKey = "admin:" + (await sha256hex(request.headers.get("CF-Connecting-IP") || "unknown"));
+  const maxFails = parseInt(env.LOGIN_MAX_FAILS || "5", 10);
+  const n = await env.DB.prepare(
+    `SELECT SUM(token_hash = ?) AS mine, COUNT(*) AS everyone FROM login_fails
+     WHERE token_hash LIKE 'admin:%' AND at > datetime('now','-15 minutes')`,
+  ).bind(ipKey).first();
+  if ((n.mine || 0) >= maxFails || n.everyone >= maxFails * 10) return fail(429, "too_many", "ใส่รหัสผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่");
+  if (!(await safeEqual(password, env.ADMIN_PASSWORD))) {
+    await env.DB.prepare("INSERT INTO login_fails (token_hash) VALUES (?)").bind(ipKey).run();
+    return fail(401, "invalid", "รหัสผ่านไม่ถูกต้อง");
+  }
+  const c = await adminCookieValue(env);
+  return json({ ok: true }, 200, { "Set-Cookie": `${ADMIN_COOKIE}=${c.value}; Path=/; Max-Age=${c.maxAge}; HttpOnly; Secure; SameSite=Strict` });
 }
 
 async function currentReviewer(request, env) {

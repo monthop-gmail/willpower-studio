@@ -58,18 +58,35 @@ async function accessToken(env, force = false) {
   return t.token;
 }
 
+// เลือกวิธีอ่านไฟล์ตามค่าที่ตั้งไว้:
+//   1) GOOGLE_SA_JSON  → service account (ไฟล์ไม่ต้องเปิดสาธารณะ)
+//   2) GOOGLE_API_KEY  → Drive API ด้วย API key (ไฟล์ต้องแชร์แบบ "ทุกคนที่มีลิงก์")
+//   3) ไม่ตั้งอะไรเลย   → ลิงก์ดาวน์โหลดสาธารณะของ Drive (ไฟล์ต้องแชร์แบบ "ทุกคนที่มีลิงก์")
+// ทุกวิธี ผู้ฟังเห็นเฉพาะ /api/audio/<เลขตอน> ไม่เห็นรหัสไฟล์ใน Drive
+async function fetchDrive(env, fileId, range) {
+  const id = encodeURIComponent(fileId);
+  const rangeHeader = range ? { Range: range } : {};
+  const api = env.DRIVE_API_BASE || "https://www.googleapis.com";
+  if (env.GOOGLE_SA_JSON) {
+    const url = `${api}/drive/v3/files/${id}?alt=media&supportsAllDrives=true`;
+    const call = async (force) => fetch(url, { headers: { Authorization: `Bearer ${await accessToken(env, force)}`, ...rangeHeader } });
+    const res = await call(false);
+    return res.status === 401 ? call(true) : res;
+  }
+  if (env.GOOGLE_API_KEY) {
+    return fetch(`${api}/drive/v3/files/${id}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(env.GOOGLE_API_KEY)}`, { headers: rangeHeader });
+  }
+  const pub = env.DRIVE_PUBLIC_BASE || "https://drive.usercontent.google.com";
+  return fetch(`${pub}/download?id=${id}&export=download&confirm=t`, { headers: rangeHeader });
+}
+
 export async function streamDriveAudio(env, fileId, request) {
-  const base = env.DRIVE_API_BASE || "https://www.googleapis.com";
-  const url = `${base}/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
-  const range = request.headers.get("Range");
-  const call = async (force) => {
-    const headers = { Authorization: `Bearer ${await accessToken(env, force)}` };
-    if (range) headers.Range = range;
-    return fetch(url, { headers });
-  };
-  let res = await call(false);
-  if (res.status === 401) res = await call(true);
-  if (![200, 206, 416].includes(res.status)) {
+  const res = await fetchDrive(env, fileId, request.headers.get("Range"));
+  // ถ้า Drive ตอบเป็นหน้าเว็บ (ไฟล์ยังไม่ได้แชร์ ถูกจำกัดโควตา หรือขอให้ยืนยัน) ห้ามส่งต่อเป็นเสียง
+  const type = res.headers.get("Content-Type") || "";
+  if (![200, 206, 416].includes(res.status) || /text\/html|application\/json/i.test(type)) {
+    if (res.body) await res.body.cancel();
+    console.error("drive", res.status, type);
     return new Response("audio unavailable", { status: 502 });
   }
   const headers = new Headers({
