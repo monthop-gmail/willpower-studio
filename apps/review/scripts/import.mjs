@@ -5,6 +5,7 @@
 //        --drive-map ../../.work/drive-ids.csv --out ../../.work/review-import.sql [--only 1-10,18]
 //
 // drive-ids.csv: สองคอลัมน์ no,file_id (รหัสไฟล์เสียงใน Google Drive ของแต่ละตอน)
+// --episodes และ --drive-map ไม่บังคับ: ถ้าไม่ส่ง ชื่อตอนและรหัสไฟล์เสียงที่มีอยู่ในฐานจะคงเดิม
 // ไฟล์ผลลัพธ์มีเนื้อหาบทถอด ต้องอยู่ในโฟลเดอร์ที่ git ไม่เก็บ (.work/) เท่านั้น ห้าม commit
 // นำเข้าซ้ำได้: บรรทัดที่มีอยู่แล้วจะไม่ถูกเขียนทับ (รักษาผลตรวจและประวัติการแก้)
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
@@ -75,7 +76,10 @@ export function buildSql({ srtByNo, titles, driveIds }) {
     const dur = segs.length ? segs[segs.length - 1].end : 0;
     lines.push(
       `INSERT INTO episodes (no, title, drive_file_id, duration_ms) VALUES (${no}, ${q(titles.get(no) || "")}, ${q(driveIds.get(no) || "")}, ${dur}) ` +
-        `ON CONFLICT(no) DO UPDATE SET title = excluded.title, drive_file_id = excluded.drive_file_id, duration_ms = excluded.duration_ms;`,
+        // ค่าว่าง = ไม่ได้ส่งมา ให้คงค่าที่มีอยู่ในฐาน (เช่น รหัสไฟล์เสียงที่ใส่ไว้แล้ว)
+        `ON CONFLICT(no) DO UPDATE SET title = CASE WHEN excluded.title != '' THEN excluded.title ELSE episodes.title END, ` +
+        `drive_file_id = CASE WHEN excluded.drive_file_id != '' THEN excluded.drive_file_id ELSE episodes.drive_file_id END, ` +
+        `duration_ms = CASE WHEN excluded.duration_ms > 0 THEN excluded.duration_ms ELSE episodes.duration_ms END;`,
     );
     segs.forEach((s, i) => {
       lines.push(
