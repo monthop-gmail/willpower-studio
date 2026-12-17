@@ -1,0 +1,30 @@
+{
+  "format": "samathi-course/1",
+  "id": "example",
+  "title": "(ชื่อหลักสูตร)",
+  "subtitle": "(คำอธิบายสั้น)",
+  "repo": "monthop-gmail/samathi-example",
+  "status": "draft",
+  "order": "sequential",
+  "default_practice": [
+    { "profile": "vitisa", "minutes": 5 }
+  ],
+  "lessons": [
+    {
+      "id": "01",
+      "title": "(ชื่อบทที่ 1)",
+      "youtube": "XXXXXXXXXXX",
+      "bridge_quote": "(ประโยคชวนทำสมาธิหลังดูคลิป)"
+    },
+    {
+      "id": "02",
+      "title": "(ชื่อบทที่ 2)",
+      "text": ["(ข้อความบรรทัดที่ 1)", "(ข้อความบรรทัดที่ 2)"],
+      "practice": [
+        { "profile": "walk", "minutes": 10 },
+        { "profile": "sit", "minutes": 10, "guide": false }
+      ],
+      "note": "ตัวอย่างบทที่ยังไม่มีคลิป"
+    }
+  ]
+}
