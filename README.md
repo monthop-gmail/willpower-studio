@@ -7,3 +7,5 @@ repo นี้เก็บเฉพาะระบบ (กติกา เคร
 - `CLAUDE.md` วิธีทำงานและโครงสร้างโฟลเดอร์
 - `AI-RULES.md` กติกาใช้ AI และเครื่องมือภายนอก
 - `tools/content-git.sh` จัดการ repo เนื้อหาที่แยกไว้
+- `formats/README.md` รูปแบบไฟล์กิจกรรมและหลักสูตรออนไลน์ที่ samathi101-clock อ่าน (ร่าง v1) ตรวจด้วย `tools/validate_format.py`
+- `WORKS.md` ทะเบียนงานและ repo ของแต่ละงาน

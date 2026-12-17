@@ -1,0 +1,21 @@
+{
+  "format": "samathi-activity/1",
+  "id": "example-activity",
+  "title": "(ชื่อกิจกรรม)",
+  "repo": "monthop-gmail/samathi-example-activity",
+  "status": "draft",
+  "start": "2027-01-01",
+  "end": "2027-01-07",
+  "goal_minutes": 35,
+  "default_practice": [
+    { "profile": "vitisa", "minutes": 5 }
+  ],
+  "items": [
+    {
+      "date": "2027-01-01",
+      "title": "(ชื่อรายการของวันแรก)",
+      "youtube": "XXXXXXXXXXX",
+      "bridge_quote": "(ประโยคชวน)"
+    }
+  ]
+}
