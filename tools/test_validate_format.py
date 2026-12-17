@@ -11,9 +11,11 @@ from validate_format import validate
 ROOT = pathlib.Path(__file__).parent.parent / "formats"
 course = json.loads((ROOT / "course.example.json").read_text(encoding="utf-8"))
 activity = json.loads((ROOT / "activity.example.json").read_text(encoding="utf-8"))
+klass = json.loads((ROOT / "class.example.json").read_text(encoding="utf-8"))
 
 assert validate(course) == [], validate(course)
 assert validate(activity) == [], validate(activity)
+assert validate(klass) == [], validate(klass)
 
 
 def broken(base, change, expect):
@@ -52,7 +54,31 @@ only_minutes = copy.deepcopy(activity)
 only_minutes.pop("items")
 assert validate(only_minutes) == [], validate(only_minutes)
 
+# ห้องเรียนตามวัน
+day = lambda d: d["days"][0]
+broken(klass, lambda d: d.pop("window"), "window: ต้องมี")
+broken(klass, lambda d: d["window"].update(open="6pm"), "HH:MM")
+broken(klass, lambda d: d["record_link"].update(url="http://forms.example/x"), "https://")
+broken(klass, lambda d: day(d).update(kind="holiday"), "kind")
+broken(klass, lambda d: day(d).update(topic="2.1.1"), "รหัสหัวข้อ")
+broken(klass, lambda d: day(d).pop("topic"), "ต้องมี topic")
+broken(klass, lambda d: day(d).update(term=3), "term")
+broken(klass, lambda d: day(d).pop("steps"), "อย่างน้อย 1 ขั้น")
+broken(klass, lambda d: d["days"][1].update(date="2027-01-05"), "ซ้ำ")
+broken(klass, lambda d: d["days"][1].update(steps=[{"use": "opening"}]), "วันหยุดไม่มี steps")
+broken(klass, lambda d: day(d)["steps"].append({"use": "warmup"}), "shared_steps")
+broken(klass, lambda d: d["shared_steps"]["opening"].append({"use": "closing"}), "ซ้อนไม่ได้")
+broken(klass, lambda d: day(d)["steps"].append({"type": "quiz"}), "type")
+broken(klass, lambda d: day(d)["steps"].append({"type": "card"}), "text หรือ image")
+broken(klass, lambda d: day(d)["steps"].append({"type": "video", "youtube": "short"}), "ไม่ใช่ลิงก์")
+broken(klass, lambda d: day(d)["steps"].append({"type": "audio", "srt": "a.srt"}), "src")
+broken(klass, lambda d: day(d)["steps"].append({"type": "practice", "profile": "sit", "minutes": 0}), "minutes")
+broken(klass, lambda d: day(d)["steps"].append({"type": "link", "label": "x", "url": "forms.example"}), "https://")
+broken(klass, lambda d: day(d)["steps"][1].update(advance="wait"), "advance")
+broken(klass, lambda d: day(d)["steps"][1].update(youtube="XXXXXXXXXXX"), "ไม่รู้จักช่อง")
+broken(klass, lambda d: d.update(default_practice=[{"profile": "sit", "minutes": 5}]), "ไม่รู้จักช่อง")
+
 # ไฟล์ที่ไม่ใช่ object
 assert validate([]) != []
 
-print("ok: ตัวอย่างผ่าน 2 ไฟล์ และจับข้อผิดพลาดครบ 20 แบบ")
+print("ok: ตัวอย่างผ่าน 3 ไฟล์ และจับข้อผิดพลาดครบ 41 แบบ")
