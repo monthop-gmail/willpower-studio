@@ -20,7 +20,7 @@ DAY_KEYS = {"date", "term", "kind", "topic", "title", "window", "steps", "note"}
 DAY_KINDS = {"lesson", "extra", "activity", "exam", "off"}
 TOPIC_RE = re.compile(r"^[1-9]\.[1-9]\.\d{2}$")      # รหัสหัวข้อแบบ samathi-kru เช่น 2.1.01
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-STEP_COMMON = {"type", "title", "intro", "intro_audio", "advance"}
+STEP_COMMON = {"type", "title", "intro", "intro_audio", "intro_voice", "advance"}
 STEP_TYPES = {
     "card": {"text", "image", "seconds"},
     "video": {"youtube", "minutes"},
@@ -131,9 +131,11 @@ def check_steps(steps, where, shared, err):
             continue
         for k in st.keys() - STEP_COMMON - STEP_TYPES[t]:
             err(f"{w}: ไม่รู้จักช่อง {k!r} สำหรับขั้นชนิด {t}")
-        for k in ("title", "intro", "intro_audio"):
+        for k in ("title", "intro", "intro_audio", "intro_voice"):
             if k in st and not is_str(st[k]):
                 err(f"{w}.{k}: ต้องเป็นข้อความที่ไม่ว่าง")
+        if "intro_voice" in st and "intro" not in st:
+            err(f"{w}.intro_voice: ใส่ได้เมื่อมี intro")
         if st.get("advance", "auto") not in ("auto", "tap"):
             err(f'{w}.advance: ต้องเป็น "auto" หรือ "tap"')
         if "minutes" in st and t != "practice" and not (isinstance(st["minutes"], (int, float)) and not isinstance(st["minutes"], bool) and st["minutes"] > 0):

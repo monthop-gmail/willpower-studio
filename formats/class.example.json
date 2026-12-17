@@ -5,21 +5,67 @@
   "repo": "monthop-gmail/samathi-example",
   "status": "draft",
   "timezone": "Asia/Bangkok",
-  "window": { "open": "18:00", "close": "09:00", "close_next_day": true },
-  "record_link": { "label": "บันทึกผลการเรียน การบ้าน เรียนเสริม", "url": "https://forms.example/xxxxxxxx" },
+  "window": {
+    "open": "18:00",
+    "close": "09:00",
+    "close_next_day": true
+  },
+  "record_link": {
+    "label": "บันทึกผลการเรียน การบ้าน เรียนเสริม",
+    "url": "https://forms.example/xxxxxxxx"
+  },
   "shared_steps": {
     "opening": [
-      { "type": "card", "text": ["ขอเชิญนักศึกษา", "เตรียมความพร้อมเข้าสู่บทเรียน"], "seconds": 8 },
-      { "type": "card", "image": "cards/copyright.jpg", "seconds": 12 },
-      { "type": "video", "title": "(เพลงเปิด)", "youtube": "XXXXXXXXXXX" },
-      { "type": "video", "title": "บูชาพระรัตนตรัย และกล่าวคำสัตย์ปฏิญาณ", "intro": "(คำที่พิธีกรพูดนำ)", "youtube": "XXXXXXXXXXX" }
+      {
+        "type": "card",
+        "text": [
+          "ขอเชิญนักศึกษา",
+          "เตรียมความพร้อมเข้าสู่บทเรียน"
+        ],
+        "seconds": 8,
+        "intro": "(คำทักทายและเชิญเตรียมพร้อม)",
+        "intro_voice": "monthop"
+      },
+      {
+        "type": "card",
+        "image": "cards/copyright.jpg",
+        "seconds": 12
+      },
+      {
+        "type": "video",
+        "title": "(เพลงเปิด)",
+        "youtube": "XXXXXXXXXXX"
+      },
+      {
+        "type": "video",
+        "title": "บูชาพระรัตนตรัย และกล่าวคำสัตย์ปฏิญาณ",
+        "intro": "(คำที่พิธีกรพูดนำ)",
+        "youtube": "XXXXXXXXXXX",
+        "intro_voice": "salee"
+      }
     ],
     "practice": [
-      { "type": "practice", "intro": "(คำที่พิธีกรพูดนำเข้าเดินจงกรม)", "profile": "walk", "minutes": 30 },
-      { "type": "practice", "intro": "(คำที่พิธีกรพูดนำเข้านั่งสมาธิ)", "profile": "sit", "minutes": 30 }
+      {
+        "type": "practice",
+        "intro": "(คำที่พิธีกรพูดนำเข้าเดินจงกรม)",
+        "profile": "walk",
+        "minutes": 30,
+        "intro_voice": "salee"
+      },
+      {
+        "type": "practice",
+        "intro": "(คำที่พิธีกรพูดนำเข้านั่งสมาธิ)",
+        "profile": "sit",
+        "minutes": 30,
+        "intro_voice": "salee"
+      }
     ],
     "closing": [
-      { "type": "video", "title": "บูชาพระรัตนตรัย", "youtube": "XXXXXXXXXXX" }
+      {
+        "type": "video",
+        "title": "บูชาพระรัตนตรัย",
+        "youtube": "XXXXXXXXXXX"
+      }
     ]
   },
   "days": [
@@ -30,17 +76,66 @@
       "topic": "2.1.01",
       "title": "(ชื่อหัวข้อ)",
       "steps": [
-        { "use": "opening" },
-        { "type": "card", "text": ["ตอนที่ 2.1", "หัวข้อ 2.1.01", "(ชื่อหัวข้อ)", "(เล่ม และหน้าในหนังสือ)"] },
-        { "type": "audio", "title": "เทปบรรยาย", "intro": "(คำที่พิธีกรพูดนำ)", "src": "audio/2.1.01.mp3", "srt": "audio/2.1.01.srt", "minutes": 44.6 },
-        { "type": "card", "text": ["ฟังการบรรยายจบแล้วให้กล่าวคำว่า", "กราบนมัสการ พระอาจารย์"], "advance": "tap" },
-        { "type": "video", "title": "เทปทบทวน", "youtube": "XXXXXXXXXXX", "minutes": 15.8 },
-        { "use": "practice" },
-        { "use": "closing" },
-        { "type": "card", "text": ["การเรียนครั้งต่อไป", "หัวข้อ 2.1.02", "(ชื่อหัวข้อ)"] },
-        { "type": "link", "label": "บันทึกผลการเรียน การบ้าน เรียนเสริม", "url": "https://forms.example/xxxxxxxx" }
+        {
+          "use": "opening"
+        },
+        {
+          "type": "card",
+          "text": [
+            "ตอนที่ 2.1",
+            "หัวข้อ 2.1.01",
+            "(ชื่อหัวข้อ)",
+            "(เล่ม และหน้าในหนังสือ)"
+          ]
+        },
+        {
+          "type": "audio",
+          "title": "เทปบรรยาย",
+          "intro": "(คำที่พิธีกรพูดนำ)",
+          "src": "audio/2.1.01.mp3",
+          "srt": "audio/2.1.01.srt",
+          "minutes": 44.6,
+          "intro_voice": "salee"
+        },
+        {
+          "type": "card",
+          "text": [
+            "ฟังการบรรยายจบแล้วให้กล่าวคำว่า",
+            "กราบนมัสการ พระอาจารย์"
+          ],
+          "advance": "tap"
+        },
+        {
+          "type": "video",
+          "title": "เทปทบทวน",
+          "youtube": "XXXXXXXXXXX",
+          "minutes": 15.8
+        },
+        {
+          "use": "practice"
+        },
+        {
+          "use": "closing"
+        },
+        {
+          "type": "card",
+          "text": [
+            "การเรียนครั้งต่อไป",
+            "หัวข้อ 2.1.02",
+            "(ชื่อหัวข้อ)"
+          ]
+        },
+        {
+          "type": "link",
+          "label": "บันทึกผลการเรียน การบ้าน เรียนเสริม",
+          "url": "https://forms.example/xxxxxxxx"
+        }
       ]
     },
-    { "date": "2027-01-06", "kind": "off", "note": "วันหยุดตามตารางของสาขา" }
+    {
+      "date": "2027-01-06",
+      "kind": "off",
+      "note": "วันหยุดตามตารางของสาขา"
+    }
   ]
 }

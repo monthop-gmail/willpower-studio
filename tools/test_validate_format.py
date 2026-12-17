@@ -75,10 +75,12 @@ broken(klass, lambda d: day(d)["steps"].append({"type": "audio", "srt": "a.srt"}
 broken(klass, lambda d: day(d)["steps"].append({"type": "practice", "profile": "sit", "minutes": 0}), "minutes")
 broken(klass, lambda d: day(d)["steps"].append({"type": "link", "label": "x", "url": "forms.example"}), "https://")
 broken(klass, lambda d: day(d)["steps"][1].update(advance="wait"), "advance")
+broken(klass, lambda d: day(d)["steps"][1].update(intro_voice="salee"), "ใส่ได้เมื่อมี intro")
+broken(klass, lambda d: day(d)["steps"][2].update(intro_voice=""), "intro_voice")
 broken(klass, lambda d: day(d)["steps"][1].update(youtube="XXXXXXXXXXX"), "ไม่รู้จักช่อง")
 broken(klass, lambda d: d.update(default_practice=[{"profile": "sit", "minutes": 5}]), "ไม่รู้จักช่อง")
 
 # ไฟล์ที่ไม่ใช่ object
 assert validate([]) != []
 
-print("ok: ตัวอย่างผ่าน 3 ไฟล์ และจับข้อผิดพลาดครบ 41 แบบ")
+print("ok: ตัวอย่างผ่าน 3 ไฟล์ และจับข้อผิดพลาดครบ 43 แบบ")
