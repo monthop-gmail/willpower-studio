@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ตรวจไฟล์หลักสูตร/กิจกรรมตามรูปแบบใน formats/README.md (samathi-course/1, samathi-activity/1)
+"""ตรวจไฟล์ตามรูปแบบใน formats/README.md (samathi-course/1, samathi-activity/1, samathi-class/1)
 
   python3 tools/validate_format.py course.json [activity.json ...]
 
@@ -15,6 +15,19 @@ COMMON = {"format", "id", "title", "subtitle", "repo", "status", "default_practi
 COURSE_KEYS = COMMON | {"order", "lessons"}
 ACTIVITY_KEYS = COMMON | {"start", "end", "goal_minutes", "items"}
 UNIT_KEYS = {"title", "youtube", "text", "bridge_quote", "practice", "note"}
+CLASS_KEYS = (COMMON - {"default_practice"}) | {"timezone", "window", "record_link", "shared_steps", "days"}
+DAY_KEYS = {"date", "term", "kind", "topic", "title", "window", "steps", "note"}
+DAY_KINDS = {"lesson", "extra", "activity", "exam", "off"}
+TOPIC_RE = re.compile(r"^[1-9]\.[1-9]\.\d{2}$")      # รหัสหัวข้อแบบ samathi-kru เช่น 2.1.01
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+STEP_COMMON = {"type", "title", "intro", "intro_audio", "advance"}
+STEP_TYPES = {
+    "card": {"text", "image", "seconds"},
+    "video": {"youtube", "minutes"},
+    "audio": {"src", "srt", "minutes"},
+    "practice": {"profile", "minutes", "guide"},
+    "link": {"label", "url"},
+}
 
 
 def is_str(v):
@@ -76,16 +89,146 @@ def check_unit(u, where, extra, has_default, err):
         err(f"{where}: ไม่มี practice และไฟล์ไม่มี default_practice")
 
 
+def check_window(w, where, err):
+    if not isinstance(w, dict):
+        err(f"{where}: ต้องเป็น object")
+        return
+    for k in w.keys() - {"open", "close", "close_next_day"}:
+        err(f"{where}: ไม่รู้จักช่อง {k!r}")
+    for k in ("open", "close"):
+        if not (isinstance(w.get(k), str) and TIME_RE.match(w[k])):
+            err(f"{where}.{k}: ต้องเป็นเวลา HH:MM")
+    if "close_next_day" in w and not isinstance(w["close_next_day"], bool):
+        err(f"{where}.close_next_day: ต้องเป็น true หรือ false")
+
+
+def check_link(v, where, err):
+    if not is_str(v.get("label")):
+        err(f"{where}.label: ต้องมี")
+    if not (isinstance(v.get("url"), str) and v["url"].startswith("https://")):
+        err(f"{where}.url: ต้องขึ้นต้นด้วย https://")
+
+
+def check_steps(steps, where, shared, err):
+    """ตรวจคิวของขั้น; shared = ชื่อชุดขั้นที่อ้างด้วย use ได้ (None = อยู่ในชุดขั้นร่วม ห้ามอ้างซ้อน)"""
+    if not isinstance(steps, list) or not steps:
+        err(f"{where}: ต้องมีอย่างน้อย 1 ขั้น")
+        return
+    for i, st in enumerate(steps):
+        w = f"{where}[{i}]"
+        if not isinstance(st, dict):
+            err(f"{w}: ต้องเป็น object")
+            continue
+        if "use" in st:
+            if shared is None:
+                err(f"{w}: ชุดขั้นร่วมอ้าง use ซ้อนไม่ได้")
+            elif st.keys() != {"use"} or st["use"] not in shared:
+                err(f"{w}.use: ต้องเป็นชื่อใน shared_steps และไม่มีช่องอื่น")
+            continue
+        t = st.get("type")
+        if t not in STEP_TYPES:
+            err(f"{w}.type: ต้องเป็นหนึ่งใน {sorted(STEP_TYPES)}")
+            continue
+        for k in st.keys() - STEP_COMMON - STEP_TYPES[t]:
+            err(f"{w}: ไม่รู้จักช่อง {k!r} สำหรับขั้นชนิด {t}")
+        for k in ("title", "intro", "intro_audio"):
+            if k in st and not is_str(st[k]):
+                err(f"{w}.{k}: ต้องเป็นข้อความที่ไม่ว่าง")
+        if st.get("advance", "auto") not in ("auto", "tap"):
+            err(f'{w}.advance: ต้องเป็น "auto" หรือ "tap"')
+        if "minutes" in st and t != "practice" and not (isinstance(st["minutes"], (int, float)) and not isinstance(st["minutes"], bool) and st["minutes"] > 0):
+            err(f"{w}.minutes: ต้องเป็นจำนวนมากกว่า 0")
+        if t == "card":
+            text, image = st.get("text"), st.get("image")
+            if text is None and image is None:
+                err(f"{w}: ขั้น card ต้องมี text หรือ image")
+            if text is not None and not (isinstance(text, list) and text and all(is_str(x) for x in text)):
+                err(f"{w}.text: ต้องเป็นรายการบรรทัดที่ไม่ว่าง")
+            if image is not None and not is_str(image):
+                err(f"{w}.image: ต้องเป็นชื่อไฟล์")
+            if "seconds" in st and not (is_int(st["seconds"]) and 1 <= st["seconds"] <= 600):
+                err(f"{w}.seconds: ต้องเป็นจำนวนเต็ม 1 ถึง 600")
+        elif t == "video":
+            if not (isinstance(st.get("youtube"), str) and YT_RE.match(st["youtube"])):
+                err(f"{w}.youtube: ต้องเป็นรหัสคลิป 11 ตัวอักษร ไม่ใช่ลิงก์")
+        elif t == "audio":
+            if not is_str(st.get("src")):
+                err(f"{w}.src: ต้องมี")
+            if "srt" in st and not is_str(st["srt"]):
+                err(f"{w}.srt: ต้องเป็นชื่อไฟล์")
+        elif t == "practice":
+            check_practice([{k: v for k, v in st.items() if k in STEP_TYPES["practice"]}], w, err)
+        elif t == "link":
+            check_link(st, w, err)
+
+
+def validate_class(doc, err):
+    if "timezone" in doc and not is_str(doc["timezone"]):
+        err("timezone: ต้องเป็นชื่อเขตเวลา เช่น Asia/Bangkok")
+    if "window" not in doc:
+        err("window: ต้องมี (เวลาเปิดและปิดของแต่ละวัน)")
+    else:
+        check_window(doc["window"], "window", err)
+    if "record_link" in doc:
+        if isinstance(doc["record_link"], dict):
+            check_link(doc["record_link"], "record_link", err)
+        else:
+            err("record_link: ต้องเป็น object")
+    shared = doc.get("shared_steps", {})
+    if not isinstance(shared, dict):
+        err("shared_steps: ต้องเป็น object")
+        shared = {}
+    for name, steps in shared.items():
+        check_steps(steps, f"shared_steps.{name}", None, err)
+    days = doc.get("days")
+    if not isinstance(days, list) or not days:
+        err("days: ต้องมีอย่างน้อย 1 วัน")
+        return
+    seen = set()
+    for i, d in enumerate(days):
+        w = f"days[{i}]"
+        if not isinstance(d, dict):
+            err(f"{w}: ต้องเป็น object")
+            continue
+        for k in d.keys() - DAY_KEYS:
+            err(f"{w}: ไม่รู้จักช่อง {k!r}")
+        if not parse_date(d.get("date")):
+            err(f"{w}.date: ต้องเป็นวันที่ YYYY-MM-DD")
+        elif d["date"] in seen:
+            err(f"{w}.date: ซ้ำ ({d['date']})")
+        else:
+            seen.add(d["date"])
+        kind = d.get("kind")
+        if kind not in DAY_KINDS:
+            err(f"{w}.kind: ต้องเป็นหนึ่งใน {sorted(DAY_KINDS)}")
+        if "term" in d and d["term"] not in (1, 2):
+            err(f"{w}.term: ต้องเป็น 1 หรือ 2")
+        if "topic" in d and not (isinstance(d["topic"], str) and TOPIC_RE.match(d["topic"])):
+            err(f"{w}.topic: ต้องเป็นรหัสหัวข้อ เช่น 2.1.01")
+        if kind in ("lesson", "extra") and "topic" not in d:
+            err(f"{w}: วันชนิด {kind} ต้องมี topic")
+        for k in ("title", "note"):
+            if k in d and not is_str(d[k]):
+                err(f"{w}.{k}: ต้องเป็นข้อความที่ไม่ว่าง")
+        if "window" in d:
+            check_window(d["window"], f"{w}.window", err)
+        if kind == "off":
+            if "steps" in d:
+                err(f"{w}: วันหยุดไม่มี steps")
+        else:
+            check_steps(d.get("steps"), f"{w}.steps", set(shared), err)
+
+
 def validate(doc):
     errors = []
     err = errors.append
     if not isinstance(doc, dict):
         return ["ไฟล์ต้องเป็น object"]
     fmt = doc.get("format")
-    if fmt not in ("samathi-course/1", "samathi-activity/1"):
-        return ['format: ต้องเป็น "samathi-course/1" หรือ "samathi-activity/1"']
+    if fmt not in ("samathi-course/1", "samathi-activity/1", "samathi-class/1"):
+        return ['format: ต้องเป็น "samathi-course/1", "samathi-activity/1" หรือ "samathi-class/1"']
     course = fmt == "samathi-course/1"
-    for k in doc.keys() - (COURSE_KEYS if course else ACTIVITY_KEYS):
+    for k in doc.keys() - (COURSE_KEYS if course else CLASS_KEYS if fmt == "samathi-class/1" else ACTIVITY_KEYS):
         err(f"ไม่รู้จักช่อง {k!r}")
     if not (isinstance(doc.get("id"), str) and ID_RE.match(doc["id"])):
         err("id: ใช้ตัวเล็ก a-z ตัวเลข และขีดกลางเท่านั้น")
@@ -97,6 +240,9 @@ def validate(doc):
         err("repo: ต้องเป็นรูป owner/name")
     if doc.get("status") not in ("draft", "published"):
         err('status: ต้องเป็น "draft" หรือ "published"')
+    if fmt == "samathi-class/1":
+        validate_class(doc, err)
+        return errors
     has_default = "default_practice" in doc
     if has_default:
         check_practice(doc["default_practice"], "default_practice", err)
