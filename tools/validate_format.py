@@ -15,7 +15,8 @@ COMMON = {"format", "id", "title", "subtitle", "repo", "status", "default_practi
 COURSE_KEYS = COMMON | {"order", "lessons"}
 ACTIVITY_KEYS = COMMON | {"start", "end", "goal_minutes", "items"}
 UNIT_KEYS = {"title", "youtube", "text", "bridge_quote", "practice", "note"}
-CLASS_KEYS = (COMMON - {"default_practice"}) | {"timezone", "window", "record_link", "shared_steps", "days"}
+CLASS_KEYS = (COMMON - {"default_practice"}) | {"timezone", "window", "record_link", "home_links", "shared_steps", "days"}
+HOME_LINK_KEYS = {"label", "youtube", "url", "minutes", "note"}
 DAY_KEYS = {"date", "term", "kind", "topic", "title", "window", "steps", "note"}
 DAY_KINDS = {"lesson", "extra", "activity", "exam", "off"}
 TOPIC_RE = re.compile(r"^[1-9]\.[1-9]\.\d{2}$")      # รหัสหัวข้อแบบ samathi-kru เช่น 2.1.01
@@ -176,6 +177,26 @@ def validate_class(doc, err):
             check_link(doc["record_link"], "record_link", err)
         else:
             err("record_link: ต้องเป็น object")
+    if "home_links" in doc:
+        hl = doc["home_links"]
+        if not isinstance(hl, list):
+            err("home_links: ต้องเป็นรายการ")
+            hl = []
+        for i, v in enumerate(hl):
+            w = f"home_links[{i}]"
+            if not isinstance(v, dict):
+                err(f"{w}: ต้องเป็น object")
+                continue
+            for k in v.keys() - HOME_LINK_KEYS:
+                err(f"{w}: ไม่รู้จักช่อง {k!r}")
+            if not is_str(v.get("label")):
+                err(f"{w}.label: ต้องมี")
+            if ("youtube" in v) == ("url" in v):
+                err(f"{w}: ต้องมี youtube หรือ url อย่างใดอย่างหนึ่ง")
+            if "youtube" in v and not (isinstance(v["youtube"], str) and YT_RE.match(v["youtube"])):
+                err(f"{w}.youtube: ต้องเป็นรหัสคลิป 11 ตัวอักษร ไม่ใช่ลิงก์")
+            if "url" in v and not (isinstance(v["url"], str) and v["url"].startswith("https://")):
+                err(f"{w}.url: ต้องขึ้นต้นด้วย https://")
     shared = doc.get("shared_steps", {})
     if not isinstance(shared, dict):
         err("shared_steps: ต้องเป็น object")
