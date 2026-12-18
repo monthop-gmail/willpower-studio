@@ -9,7 +9,7 @@
 | อาจาริยวาทรายวัน | `samathi-ajariyawat-short` | `samathi-ajariyawat-short-content` | รายการรายวัน | ใช้งานจริงที่ `/ajariyawat` |
 | คลิปสั้นครูสมาธิ | `samathi-kru-short` | `samathi-kru-short-content` | คลิปสั้น | ต้นแบบที่ `/shorts` |
 | วิทันตสาสมาธิ ออนไลน์ | `samathi-vituntasa` | `samathi-vituntasa-content` | ห้องเรียนตามวัน (`samathi-class/1`) | ตั้งโครง repo แล้ว มีสคริปต์ทำเสียงพิธีกร (`tools/mc_voice.py`) ต้นแบบพิธีกร AI อยู่ที่ `/vituntasa` ของ samathi101-clock ตัวเล่นจริงจะเป็น Cloudflare Worker ใน repo นี้ ยังไม่เริ่ม |
-| ห้องสมุดธรรมะ (บทความ ธรรมะหลวงพ่อ ธรรมะ FAQ) | `samathi-library` | `samathi-library-content` | ยังไม่กำหนดรูปแบบ | ตั้งโครง repo แล้ว 18 ธ.ค. 2569 ยังไม่มีเนื้อหาและต้นแบบ |
+| ห้องสมุดธรรมะ (บทความ ธรรมะหลวงพ่อ ธรรมะ FAQ) | `samathi-library` | `samathi-library-content` | `samathi-class/1` (ใช้ไปก่อน หนึ่งวันต่อหนึ่งเรื่อง) | ต้นแบบอยู่ที่หน้า `/library` ของ samathi101-clock v1.44 (18 ธ.ค. 2569): ธรรมะหลวงพ่อ 7 คลิป, FAQ 2 ข้อ, บทความ 2 ตอน เข้าทางลิงก์ตรงเท่านั้น การเผยแพร่รออนุญาตจากสถาบัน เรื่องใหม่ของ FAQ และบทความต้องให้ผู้ประสานงานอนุญาตทีละครั้ง |
 | ชินนสาสมาธิ | `samathi-chinnasa` | ยังไม่มี | หลักสูตร | repo ว่าง |
 | ญาณสาสมาธิ | `samathi-yanasa` | ยังไม่มี | หลักสูตร | repo ว่าง |
 | อุตมสาสมาธิ | `samathi-uttama` | ยังไม่มี | หลักสูตร | repo ว่าง |
