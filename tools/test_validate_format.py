@@ -79,8 +79,13 @@ broken(klass, lambda d: day(d)["steps"][1].update(intro_voice="salee"), "ใส�
 broken(klass, lambda d: day(d)["steps"][2].update(intro_voice=""), "intro_voice")
 broken(klass, lambda d: day(d)["steps"][1].update(youtube="XXXXXXXXXXX"), "ไม่รู้จักช่อง")
 broken(klass, lambda d: d.update(default_practice=[{"profile": "sit", "minutes": 5}]), "ไม่รู้จักช่อง")
+broken(klass, lambda d: d.update(home_links={"label": "x"}), "ต้องเป็นรายการ")
+broken(klass, lambda d: d.update(home_links=[{"youtube": "AAAAAAAAAAA"}]), "label")
+broken(klass, lambda d: d.update(home_links=[{"label": "x"}]), "อย่างใดอย่างหนึ่ง")
+broken(klass, lambda d: d.update(home_links=[{"label": "x", "youtube": "https://youtu.be/AAAAAAAAAAA"}]), "ไม่ใช่ลิงก์")
+broken(klass, lambda d: d.update(home_links=[{"label": "x", "url": "http://a"}]), "https://")
 
 # ไฟล์ที่ไม่ใช่ object
 assert validate([]) != []
 
-print("ok: ตัวอย่างผ่าน 3 ไฟล์ และจับข้อผิดพลาดครบ 43 แบบ")
+print("ok: ตัวอย่างผ่าน 3 ไฟล์ และจับข้อผิดพลาดครบ 48 แบบ")

@@ -14,6 +14,13 @@
     "label": "บันทึกผลการเรียน การบ้าน เรียนเสริม",
     "url": "https://forms.example/xxxxxxxx"
   },
+  "home_links": [
+    {
+      "label": "ระเบียบปฏิบัติ (ดูก่อนเรียนครั้งแรก)",
+      "youtube": "AAAAAAAAAAA",
+      "minutes": 3
+    }
+  ],
   "shared_steps": {
     "opening": [
       {
