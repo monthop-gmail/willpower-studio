@@ -9,9 +9,21 @@
 # .gitignore ของระบบเป็นแบบ allowlist ที่กันเนื้อหาไว้ จึง add ด้วย -f และกำหนดไฟล์ด้วย pathspec ข้างล่างแทน
 set -euo pipefail
 cd "$(dirname "$0")/.."
-G=(git --git-dir=.git-content --work-tree=.)
-CONTENT=(source transcripts pilot curriculum .github)
-EXCLUDE=(':(exclude,glob)**/*.mp4' ':(exclude,glob)**/*.wav' ':(exclude,glob)**/*.mp3' ':(exclude,glob)**/*.m4a' ':(exclude,glob)**/*.flac')
+# ไฟล์บทถอดและผลคัดท่อนถูกทำเป็น "ไม่แสดงเนื้อหา" ในทุกคำสั่ง (tools/content.gitattributes) กันข้อความขึ้นจอของผู้ช่วย AI
+G=(git --git-dir=.git-content --work-tree=. -c "core.attributesFile=$PWD/tools/content.gitattributes")
+# คำสั่งที่พิมพ์เนื้อไฟล์ตรง ๆ โดยไม่ผ่านการกันข้างบน: ไม่รับ (AI-RULES ข้อ 0.1) คนในทีมที่ต้องดูให้เปิดไฟล์เอง
+guard() {
+  local a
+  for a in "$@"; do
+    case "$a" in
+      --text|-a) case "$1" in diff|show|log|grep|whatchanged|stash|range-diff) echo "content-git: ไม่รับ '$a' กับ '$1' เพราะทำให้เนื้อไฟล์บทถอดถูกพิมพ์ (AI-RULES ข้อ 0.1)" >&2; exit 2 ;; esac ;;
+      cat-file|--textconv|--binary|blame|annotate|archive|bundle|format-patch)
+        echo "content-git: ไม่รับ '$a' เพราะพิมพ์หรือส่งออกเนื้อไฟล์บทถอดได้ (AI-RULES ข้อ 0.1)" >&2; exit 2 ;;
+      *:*transcripts/*|*:*picks/*|*:*picks.json|*:*picks.md)      # <commit>:<ไฟล์> = พิมพ์เนื้อไฟล์ตรง ๆ
+        echo "content-git: ไม่รับการเปิดไฟล์บทถอดหรือผลคัดท่อนแบบ <commit>:<ไฟล์> (AI-RULES ข้อ 0.1)" >&2; exit 2 ;;
+    esac
+  done
+}
 
 case "${1:-sync}" in
   clone)
@@ -33,6 +45,7 @@ case "${1:-sync}" in
     if "${G[@]}" remote get-url origin >/dev/null 2>&1; then "${G[@]}" push -q origin HEAD; else echo "(ยังไม่มี remote: commit ไว้ในเครื่อง)"; fi
     ;;
   *)
+    guard "$@"
     "${G[@]}" "$@"
     ;;
 esac

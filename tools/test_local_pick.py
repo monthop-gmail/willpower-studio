@@ -67,10 +67,12 @@ def main():
         nonlocal bad; bad += not ok; print('ok  ' if ok else 'FAIL', name)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp); lines = make(tmp / 'src')
+        subprocess.run(['git', 'init', '-q', str(tmp)], check=True); (tmp / '.gitignore').write_text('/curriculum/\n')   # repo จำลอง: curriculum/ ไม่ขึ้น repo public
+        env = {**__import__('os').environ, 'LOCAL_PICK_TEST_ROOT': str(tmp)}
         (tmp / 'src/902.srt').write_bytes(b'\xff\xfe' + MARK.encode())
         def run(name, mode='ok', eps='901', host=f'http://127.0.0.1:{srv.server_port}', out=None):
-            Fake.mode = mode; out = out or tmp / name
-            r = subprocess.run([sys.executable, str(HERE / 'local_pick.py'), '--src', str(tmp / 'src'), '--episodes', eps, '--topics', str(tmp / 'src/topics.json'), '--out', str(out), '--host', host, '--model', 'fake:1b'], capture_output=True, text=True, timeout=60)
+            Fake.mode = mode; out = out or tmp / 'curriculum' / name
+            r = subprocess.run([sys.executable, str(HERE / 'local_pick.py'), '--src', str(tmp / 'src'), '--episodes', eps, '--topics', str(tmp / 'src/topics.json'), '--out', str(out), '--host', host, '--model', 'fake:1b'], capture_output=True, text=True, timeout=60, env=env)
             return r.returncode, r.stdout + r.stderr, pathlib.Path(out)
         c, s, out = run('ok'); d = json.loads((out / 'picks.json').read_text(encoding='utf-8'))
         check('ปกติ: จบเรียบร้อย หน้าจอสะอาด', c == 0 and clean(s) and 'pick=901-01' in s)
@@ -83,7 +85,11 @@ def main():
         c, s, _ = run('enc', eps='902,999'); check('ไฟล์เสียหรือไม่มีไฟล์: หน้าจอสะอาด', c != 0 and clean(s) and s.count('episode_failed') == 2)
         c, s, _ = run('remote', 'remote'); check('โมเดลที่ชี้ไปนอกเครื่อง: หยุด', c != 0 and 'model_not_local' in s and clean(s))
         c, s, _ = run('host', host='http://example.com'); check('ปลายทางนอกเครื่อง: หยุด', c != 0 and 'host_not_loopback' in s)
-        c, s, o = run('pub', out=HERE / 'x_picks'); check('เขียนผลลงโฟลเดอร์ public: หยุด', c != 0 and 'out_not_ignored' in s and not o.exists())
+        c, s, o = run('pub', out=tmp / 'public_picks'); check('เขียนผลนอก curriculum/: หยุด', c != 0 and 'out_not_in_curriculum' in s and not o.exists())
+        with tempfile.TemporaryDirectory() as other:
+            c, s, o = run('other', out=pathlib.Path(other) / 'curriculum' / 'x'); check('เขียนผลลงโฟลเดอร์ของ repo อื่น: หยุด', c != 0 and 'out_not_in_curriculum' in s and not o.exists())
+        (tmp / '.gitignore').write_text('')
+        c, s, o = run('notign'); check('curriculum/ ที่ repo public เก็บ: หยุด', c != 0 and 'out_not_ignored' in s and not o.exists())
     print('ไม่ผ่าน', bad); return bool(bad)
 
 
