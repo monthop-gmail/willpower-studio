@@ -2,6 +2,9 @@
   "permissions": {
     "deny": [
       "Read(./transcripts/**)",
+      "Read(./source/*ถอดเทป/**)",
+      "Read(./source/*-part1/**)",
+      "Read(./source/*-part2/**)",
       "Read(./curriculum/youth/picks/**)",
       "Read(**/picks.json)",
       "Read(**/picks.md)"

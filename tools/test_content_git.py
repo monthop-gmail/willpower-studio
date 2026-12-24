@@ -28,7 +28,12 @@ def main():
         subprocess.run(['git', 'init', '-q', '--bare', str(tmp / '.git-content')], check=True)
         for k, v in (('core.bare', 'false'), ('user.email', 't@example.invalid'), ('user.name', 't')):
             subprocess.run(['git', '--git-dir', str(tmp / '.git-content'), 'config', k, v], check=True)
+        for p in ('.work/secret', '.env', 'apps/x.js', 'source/a.mp3', 'source/zz_ถอดเทป/a.txt', '.github/f.yml'):
+            (tmp / p).parent.mkdir(parents=True, exist_ok=True); (tmp / p).write_text('yml' if p.endswith('.yml') else MARK, encoding='utf-8')
         write(1); c, s = run('sync', 'one'); check('sync รอบแรก: ไม่มีข้อความ', c == 0 and MARK not in s)
+        tracked = lambda: set(subprocess.run(['git', '--git-dir', str(tmp / '.git-content'), '-c', 'core.quotepath=off', 'ls-files'], capture_output=True, text=True).stdout.split('\n')) - {''}
+        t = tracked(); check('sync เก็บเฉพาะโฟลเดอร์เนื้อหา (ไม่มี .work .env apps tools)', {x.split('/')[0] for x in t} == {'transcripts', 'curriculum', 'source', '.github'})
+        check('sync ไม่เก็บไฟล์เสียง', 'source/a.mp3' not in t and 'source/zz_ถอดเทป/a.txt' in t)
         write(2)
         for name, args in (('diff', ['diff']), ('diff HEAD', ['diff', 'HEAD']), ('status', ['status']), ('grep', ['grep', MARK]), ('grep -n', ['grep', '-n', 'line'])):
             c, s = run(*args); check(f'{name}: ไม่มีข้อความบทถอด', MARK not in s)
@@ -45,6 +50,12 @@ def main():
             c, s = run(*args); check(f'{name}: ไม่รับ', c != 0 and MARK not in s)
         c, s = run('branch', '-a'); check('branch -a: ยังใช้ได้', c == 0)
         c, s = run('show', 'HEAD:curriculum/plan.json'); check('show HEAD:ไฟล์ทั่วไป: ยังดูได้', c == 0 and OPEN in s)
+        c, s = run('show', 'HEAD:source/zz_ถอดเทป/a.txt'); check('show HEAD:บทถอดเก่าใน source: ไม่รับ', c != 0 and MARK not in s)
+        good = pathlib.Path(sh).read_text(encoding='utf-8'); before = tracked()
+        for name, old, new in (('รายการโฟลเดอร์หาย', 'CONTENT=(source transcripts pilot curriculum .github)\n', ''),
+                               ('add เก็บทั้งโฟลเดอร์', 'add -f -A -- "${have[@]}" "${EXCLUDE[@]}"', 'add -f -A -- .')):
+            assert good.count(old) == 1; pathlib.Path(sh).write_text(good.replace(old, new), encoding='utf-8')
+            write(name); c, s = run('sync', 'bad'); check(f'{name}: หยุด ไม่ commit', c != 0 and MARK not in s and tracked() == before)
     print('ไม่ผ่าน', bad); return bool(bad)
 
 

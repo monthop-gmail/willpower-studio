@@ -1,7 +1,10 @@
 # ใช้โดย tools/content-git.sh เท่านั้น (AI-RULES ข้อ 0.1): ไฟล์ที่มีข้อความบทถอดเทปธรรมบรรยาย
 # git diff / show / log -p / grep จะบอกแค่ว่าไฟล์เปลี่ยน ไม่พิมพ์เนื้อหา ข้อความจึงไม่ขึ้นจอของผู้ช่วย AI
-# ไฟล์นี้มีแต่ชื่อโฟลเดอร์ ไม่มีเนื้อหา · เพิ่มโฟลเดอร์บทถอดเก่าใน source/ ที่บรรทัดล่างเมื่อทราบชื่อ
+# ไฟล์นี้มีแต่รูปแบบชื่อโฟลเดอร์ ไม่มีเนื้อหา · โฟลเดอร์บทถอดเก่าใน source/ เขียนด้วย * เพราะชื่อเต็มไม่ควรอยู่ใน repo public
 transcripts/** -diff
+source/*ถอดเทป/** -diff
+source/*-part1/** -diff
+source/*-part2/** -diff
 curriculum/youth/picks/** -diff
 picks.json -diff
 picks.md -diff
