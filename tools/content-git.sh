@@ -11,6 +11,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # ไฟล์บทถอดและผลคัดท่อนถูกทำเป็น "ไม่แสดงเนื้อหา" ในทุกคำสั่ง (tools/content.gitattributes) กันข้อความขึ้นจอของผู้ช่วย AI
 G=(git --git-dir=.git-content --work-tree=. -c "core.attributesFile=$PWD/tools/content.gitattributes")
+# โฟลเดอร์ที่ sync เก็บขึ้น repo เนื้อหา ห้ามลบสองบรรทัดนี้: ถ้ารายการว่าง git จะเก็บทั้งโฟลเดอร์ รวม .work ที่มีรหัสผ่าน (เคยหลุดไปกับ PR #30)
+CONTENT=(source transcripts pilot curriculum .github)
+EXCLUDE=(':(exclude,glob)**/*.mp4' ':(exclude,glob)**/*.wav' ':(exclude,glob)**/*.mp3' ':(exclude,glob)**/*.m4a' ':(exclude,glob)**/*.flac')
 # คำสั่งที่พิมพ์เนื้อไฟล์ตรง ๆ โดยไม่ผ่านการกันข้างบน: ไม่รับ (AI-RULES ข้อ 0.1) คนในทีมที่ต้องดูให้เปิดไฟล์เอง
 guard() {
   local a
@@ -35,7 +38,12 @@ case "${1:-sync}" in
     ;;
   sync)
     have=(); for d in "${CONTENT[@]}"; do [ -e "$d" ] && have+=("$d"); done  # ข้ามโฟลเดอร์ที่ยังไม่มี
+    [ ${#have[@]} -gt 0 ] || { echo "content-git: ไม่พบโฟลเดอร์เนื้อหา ไม่ sync" >&2; exit 1; }
     "${G[@]}" add -f -A -- "${have[@]}" "${EXCLUDE[@]}"
+    # ชั้นกันพลาด: ต้องไม่มีไฟล์นอกโฟลเดอร์เนื้อหาใน commit
+    if "${G[@]}" diff --cached --name-only -z | tr '\0' '\n' | grep -vE "^($(IFS='|'; echo "${CONTENT[*]//./\\.}"))/" >/dev/null; then
+      echo "content-git: มีไฟล์นอกโฟลเดอร์เนื้อหาในรายการที่จะ commit ไม่ sync" >&2; "${G[@]}" reset -q; exit 1
+    fi
     if "${G[@]}" diff --cached --quiet; then
       echo "เนื้อหาไม่มีอะไรเปลี่ยน"
     else
