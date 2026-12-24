@@ -19,7 +19,7 @@ guard() {
       --text|-a) case "$1" in diff|show|log|grep|whatchanged|stash|range-diff) echo "content-git: ไม่รับ '$a' กับ '$1' เพราะทำให้เนื้อไฟล์บทถอดถูกพิมพ์ (AI-RULES ข้อ 0.1)" >&2; exit 2 ;; esac ;;
       cat-file|--textconv|--binary|blame|annotate|archive|bundle|format-patch)
         echo "content-git: ไม่รับ '$a' เพราะพิมพ์หรือส่งออกเนื้อไฟล์บทถอดได้ (AI-RULES ข้อ 0.1)" >&2; exit 2 ;;
-      *:*transcripts/*|*:*picks/*|*:*picks.json|*:*picks.md)      # <commit>:<ไฟล์> = พิมพ์เนื้อไฟล์ตรง ๆ
+      *:*transcripts/*|*:*picks/*|*:*picks.json|*:*picks.md|*:*source/*ถอดเทป/*|*:*source/*-part[12]/*)      # <commit>:<ไฟล์> = พิมพ์เนื้อไฟล์ตรง ๆ
         echo "content-git: ไม่รับการเปิดไฟล์บทถอดหรือผลคัดท่อนแบบ <commit>:<ไฟล์> (AI-RULES ข้อ 0.1)" >&2; exit 2 ;;
     esac
   done
