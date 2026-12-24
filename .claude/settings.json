@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./transcripts/*.srt)",
+      "Read(./transcripts/*.txt)",
+      "Read(./transcripts/*.md)",
+      "Read(./transcripts/seg7/**)",
+      "Read(./curriculum/youth/picks/**)"
+    ]
+  }
+}

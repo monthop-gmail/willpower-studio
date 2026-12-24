@@ -12,6 +12,9 @@
 !/tools/
 !/apps/
 !/.github/
+!/.claude/
+/.claude/*
+!/.claude/settings.json
 __pycache__/
 *.pyc
 *.mp3
