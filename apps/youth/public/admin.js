@@ -115,7 +115,7 @@
         media.appendChild(h("audio", { controls: "", autoplay: "", src: "/api/admin/audio/" + c.id + "#t=" + c.start_ms / 1000 + "," + c.end_ms / 1000 }));
       } });
     box.appendChild(h("p", null, h("span", { class: "tag", text: ST[c.state] }), h("b", { text: (c.star ? "★ " : "") + "หัวข้อ " + c.topic + " · " + c.source_title }), " " + clock(c.start_ms) + "–" + clock(c.end_ms)));
-    box.appendChild(h("p", { text: c.gist + (c.form ? " (" + c.form + ")" : "") }));
+    box.appendChild(h("p", { text: "สรุปโดย AI: " + c.gist + (c.form ? " (" + c.form + ")" : "") }));
     if (c.caution) box.appendChild(h("p", { class: "err", text: "ข้อควรระวัง: " + c.caution }));
     box.appendChild(h("details", null, h("summary", { text: "ตัวหนังสือที่ถอดไว้ · วัยที่เสนอ " + (c.age || "-") }), h("p", { text: c.transcript })));
     if (c.reviews.length) {

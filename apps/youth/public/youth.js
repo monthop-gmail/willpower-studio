@@ -160,7 +160,7 @@
         h("h2", { text: "ตัวหนังสือที่ถอดไว้" }),
         h("p", { class: "small", text: "ถอดด้วยเครื่อง ยังมีคำผิด ให้ยึดเสียงเป็นหลัก" }),
         h("p", { class: "say", text: c.transcript }),
-        h("p", { class: "small", text: "เรื่องย่อ (คำสรุปของทีม ไม่ใช่คำของหลวงพ่อ): " + c.gist }),
+        h("p", { class: "small", text: "เรื่องย่อ (คำสรุปโดย AI ยังไม่มีคนตรวจ ไม่ใช่คำของหลวงพ่อ): " + c.gist }),
         c.decided ? h("p", { class: "hint", text: "ท่อนนี้ตัดสินแล้ว ฟังได้แต่แก้ความเห็นไม่ได้" }) : form,
       ].forEach(function (n) { app.appendChild(n); });
     }).catch(problem);
