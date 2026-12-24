@@ -9,7 +9,7 @@ PORT=${AI_LOCAL_PORT:-21434}; SOCK=$(mktemp -u "${XDG_RUNTIME_DIR:-/tmp}/lpick.X
 trap 'ssh -S "$SOCK" -O exit "$AI_LOCAL_SSH" 2>/dev/null' EXIT
 ssh -fNM -S "$SOCK" -o BatchMode=yes -o ConnectTimeout=20 -o ExitOnForwardFailure=yes -L "127.0.0.1:$PORT:127.0.0.1:11434" "$AI_LOCAL_SSH" || { echo "event=stopped error=ssh_failed"; exit 1; }
 for i in 1 2 3; do
-  U=$(ssh -S "$SOCK" "$AI_LOCAL_SSH" nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits | head -1)
+  U=$(ssh -S "$SOCK" "$AI_LOCAL_SSH" nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits | sort -n | tail -1)   # การ์ดที่ใช้งานมากสุด (เดิมดูใบแรกใบเดียว)
   [ "${U:-100}" -le 20 ] || { echo "event=stopped error=gpu_busy"; exit 1; }
   sleep 1
 done

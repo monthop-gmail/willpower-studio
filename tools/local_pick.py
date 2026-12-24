@@ -66,10 +66,12 @@ def check_local(host, model):
         raise Stop('model_not_local')
 
 
-def check_out(out):
-    """ผลลัพธ์มีข้อความบทถอด: ต้องอยู่ในโฟลเดอร์ที่ repo public ไม่เก็บ"""
-    out = os.path.realpath(out)
-    if out.startswith(ROOT + os.sep) and subprocess.run(['git', '-C', ROOT, 'check-ignore', '-q', out]).returncode != 0: raise Stop('out_not_ignored')
+def check_out(out, root=None):
+    """ผลลัพธ์มีข้อความบทถอด: ต้องอยู่ใต้ curriculum/ ของ repo นี้ (repo public ไม่เก็บ repo เนื้อหาส่วนตัวเก็บ) ที่อื่นไม่รับ
+    เดิมรับทุกที่นอก repo นี้ จึงเขียนลง repo public ตัวอื่นที่อยู่ข้างกันได้ · LOCAL_PICK_TEST_ROOT ใช้ในชุดทดสอบเท่านั้น"""
+    root = os.path.realpath(root or os.environ.get('LOCAL_PICK_TEST_ROOT') or ROOT); out = os.path.realpath(out)
+    if not out.startswith(os.path.join(root, 'curriculum') + os.sep): raise Stop('out_not_in_curriculum')
+    if subprocess.run(['git', '-C', root, 'check-ignore', '-q', out], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0: raise Stop('out_not_ignored')
     if os.path.exists(os.path.join(out, 'picks.json')): raise Stop('out_exists')
     os.makedirs(out, mode=0o700, exist_ok=True)
     return out
@@ -135,6 +137,7 @@ def main():
     t = json.load(open(o.topics, encoding='utf-8')); t = t['topics'] if isinstance(t, dict) else t
     topics = [{'no': int(x['no']), 'title': x['title']} for x in t]
     check_local(o.host, o.model); out = check_out(o.out)
+    if os.environ.get('LOCAL_PICK_TEST_ROOT'): say(event='test_root')
     say(event='start', model=o.model, episodes=len(eps))
     titles = {x['no']: x['title'] for x in topics}; res = []; bad = 0
     for ep in eps:
