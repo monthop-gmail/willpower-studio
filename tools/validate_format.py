@@ -24,7 +24,7 @@ TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 STEP_COMMON = {"type", "title", "intro", "intro_audio", "intro_voice", "advance"}
 STEP_TYPES = {
     "card": {"text", "image", "seconds"},
-    "video": {"youtube", "minutes"},
+    "video": {"youtube", "minutes", "start"},
     "audio": {"src", "srt", "minutes"},
     "practice": {"profile", "minutes", "guide"},
     "link": {"label", "url"},
@@ -154,6 +154,12 @@ def check_steps(steps, where, shared, err):
         elif t == "video":
             if not (isinstance(st.get("youtube"), str) and YT_RE.match(st["youtube"])):
                 err(f"{w}.youtube: ต้องเป็นรหัสคลิป 11 ตัวอักษร ไม่ใช่ลิงก์")
+            if "start" in st:  # วินาทีที่เริ่มเล่น ข้ามช่วงนำของคลิป
+                sv = st["start"]
+                if not (isinstance(sv, int) and not isinstance(sv, bool) and sv > 0):
+                    err(f"{w}.start: ต้องเป็นจำนวนเต็มวินาที มากกว่า 0")
+                elif isinstance(st.get("minutes"), (int, float)) and not isinstance(st.get("minutes"), bool) and sv >= st["minutes"] * 60:
+                    err(f"{w}.start: ต้องน้อยกว่าความยาวคลิป ({st['minutes']} นาที)")
         elif t == "audio":
             if not is_str(st.get("src")):
                 err(f"{w}.src: ต้องมี")
