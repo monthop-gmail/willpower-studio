@@ -1,0 +1,32 @@
+name = "willpower-youth"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+# ฐานของแอปนี้: ท่อนที่ให้ตรวจ ผลตรวจ และผลตัดสิน (CI หาหรือสร้างให้ แล้วใส่รหัสแทนเลขศูนย์)
+[[d1_databases]]
+binding = "DB"
+database_name = "willpower-youth"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# ฐานของ apps/review: อ่านอย่างเดียว ใช้หารหัสไฟล์เสียงของแต่ละตอน จะได้ไม่ต้องเก็บซ้ำสองที่
+[[d1_databases]]
+binding = "REVIEW_DB"
+database_name = "willpower-review"
+database_id = "11111111-1111-1111-1111-111111111111"
+
+[vars]
+SESSION_DAYS = "30"
+LOGIN_MAX_FAILS = "5"
+
+# ค่าลับ ตั้งที่ dashboard (ชนิด Secret) หรือ `wrangler secret put` ห้ามใส่ในไฟล์นี้
+#   REVIEW_PASSWORD   รหัสผ่านของผู้ตรวจ   (ไม่ตั้ง = ผู้ตรวจเข้าไม่ได้)
+#   ADMIN_PASSWORD    รหัสผ่านหลังบ้าน     (ไม่ตั้ง = หลังบ้านเข้าไม่ได้)
+#   GOOGLE_SA_JSON หรือ GOOGLE_API_KEY    ตั้งเหมือน willpower-review ถ้าที่นั่นตั้งไว้

@@ -1,0 +1,15 @@
+{
+  "name": "willpower-youth",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "migrate:local": "wrangler d1 migrations apply willpower-youth --local",
+    "migrate:remote": "wrangler d1 migrations apply willpower-youth --remote",
+    "test": "node --test --test-reporter=spec test/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
