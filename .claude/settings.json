@@ -1,7 +1,12 @@
 {
   "permissions": {
     "deny": [
-      "Read(./transcripts/**)",
+      "Read(./transcripts/[a-xz0-9_]*)",
+      "Read(./transcripts/[a-xz0-9_]*/**)",
+      "Read(./transcripts/*.srt)",
+      "Read(./transcripts/*.txt)",
+      "Read(./transcripts/seg7/**)",
+      "Read(./transcripts/seg7_old/**)",
       "Read(./source/*ถอดเทป/**)",
       "Read(./source/*-part1/**)",
       "Read(./source/*-part2/**)",
