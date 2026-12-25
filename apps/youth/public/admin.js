@@ -4,7 +4,7 @@
   var app = document.getElementById("app"), filter = "all", topicFilter = 0;
   var L = {
     text_ok: { yes: "ตรง", minor: "ผิดเล็กน้อย", no: "ผิดมาก" }, topic_ok: { yes: "ตรง", unsure: "ไม่แน่ใจ", no: "ไม่ตรง" },
-    age: { "0-17": "0–17", "18-30": "18–30", both: "ทั้งสองวัย", none: "ไม่เหมาะ" }, risk: { no: "ไม่มี", yes: "มี" },
+    age: { "0-17": "0–17", "18-30": "18–30", both: "ทั้งสองวัย", none: "ไม่เหมาะ", child: "เด็ก", student: "วัยเรียน", work: "เริ่มทำงาน", family: "สร้างครอบครัว", mid: "กลางคน", old: "ชรา" }, risk: { no: "ไม่มี", yes: "มี" },
     verdict: { use: "ใช้ได้", fix: "ต้องแก้ก่อน", drop: "ไม่ควรใช้" },
   };
   var ST = { closed: "ยังไม่เปิดให้ตรวจ", waiting: "รอตรวจ", conflict: "เห็นต่างกัน", ready: "ครบ รอตัดสิน", decided: "ตัดสินแล้ว" };
@@ -118,10 +118,11 @@
     box.appendChild(h("p", { text: c.gist ? "สรุปโดย AI: " + c.gist + (c.form ? " (" + c.form + ")" : "") : "ไม่มีเรื่องย่อ" }));
     if (c.caution) box.appendChild(h("p", { class: "err", text: "ข้อควรระวัง: " + c.caution }));
     box.appendChild(h("details", null, h("summary", { text: "ตัวหนังสือที่ถอดไว้ · วัยที่เสนอ " + (c.age || "-") }), h("p", { text: c.transcript })));
+    var stages = d.topics.some(function (t) { return t.no === c.topic && t.ask === "stages"; });
     if (c.reviews.length) {
       var t = h("table", null, h("tr", null, h("th", { text: "ผู้ตรวจ" }), h("th", { text: "โดยรวม" }), h("th", { text: "ตัวหนังสือ" }), h("th", { text: "ตรงหัวข้อ" }), h("th", { text: "วัย" }), h("th", { text: "เสี่ยงเข้าใจผิด" }), h("th", { text: "หมายเหตุ" })));
       c.reviews.forEach(function (r) {
-        t.appendChild(h("tr", null, h("td", { text: r.code }), h("td", { text: L.verdict[r.verdict] }), h("td", { text: L.text_ok[r.text_ok] }), h("td", { text: L.topic_ok[r.topic_ok] }), h("td", { text: L.age[r.age] }), h("td", { text: L.risk[r.risk] }), h("td", { text: r.note })));
+        t.appendChild(h("tr", null, h("td", { text: r.code }), h("td", { text: L.verdict[r.verdict] }), h("td", { text: L.text_ok[r.text_ok] }), h("td", { text: stages ? "-" : L.topic_ok[r.topic_ok] }), h("td", { text: r.age.split(",").map(function (a) { return L.age[a] || a; }).join(", ") }), h("td", { text: L.risk[r.risk] }), h("td", { text: r.note })));
       });
       box.appendChild(h("div", { class: "scroll" }, t));
     }
@@ -155,7 +156,7 @@
   function importBox() {
     var f = h("input", { type: "file", accept: ".json", "aria-label": "ไฟล์รายการท่อน" });
     return h("details", { class: "box" }, h("summary", { text: "นำเข้ารายการท่อน" }),
-      h("p", { class: "muted", text: "ใช้ไฟล์ youth-clips.json จาก repo ส่วนตัว นำเข้าซ้ำได้ ความเห็นและผลตัดสินเดิมไม่หาย" }), f, " ",
+      h("p", { class: "muted", text: "ใช้ไฟล์ youth-clips.json หรือ life-stage-import.json จาก repo ส่วนตัว นำเข้าซ้ำได้ ความเห็นและผลตัดสินเดิมไม่หาย" }), f, " ",
       h("button", { text: "นำเข้า", onclick: function () {
         if (!f.files[0]) return;
         f.files[0].text().then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error("อ่านไฟล์ JSON ไม่ได้"); } })

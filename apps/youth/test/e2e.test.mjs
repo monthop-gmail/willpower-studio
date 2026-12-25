@@ -127,6 +127,26 @@ test("นำเข้า ตรวจ 2 คน เห็นต่างกัน
   assert.equal(o.reviews.filter((r) => r.clip_id === 1).length, 2, "แก้แล้วไม่เพิ่มแถว");
 });
 
+test("ชุดช่วงวัย: เลือกได้หลายวัย และไม่บอกวัยที่ผู้คัดเสนอ", async () => {
+  const S = { format: "youth-clips/1", topics: [{ no: 9, title: "ช่วงวัยสมมติ", ask: "stages" }], clips: [
+    { key: "stage:x@1", topic: 9, open: 1, youtube_id: "BBBBBBBBBBB", start_ms: 1000, end_ms: 40000, source_title: "คลิปช่วงวัย", age: "วัยที่เสนอสมมติ", transcript: "ข้อความสมมติ" },
+  ] };
+  assert.equal((await admin("/api/admin/import", S)).status, 200);
+  const id = (await overview()).clips.find((c) => c.key === "stage:x@1").id;
+  const a = await reviewer("S1"), post = async (age) => (await a("/api/review", { clip_id: id, text_ok: "yes", age, risk: "no", verdict: "use" })).status;
+  const seen = await (await a(`/api/clip/${id}`)).text();
+  assert.ok(seen.includes('"ask":"stages"') && !seen.includes("วัยที่เสนอสมมติ"));
+  for (const bad of [undefined, [], "both", "child", ["child", "อื่น"], ["none"], ["child", "none"]]) assert.equal(await post(bad), 400, JSON.stringify(bad));
+  assert.equal(await post("none"), 200);
+  assert.equal(await post(["old", "child"]), 200);
+  assert.equal((await (await a(`/api/clip/${id}`)).json()).mine.age, "child,old");
+  assert.equal((await a("/api/review", { clip_id: 1, ...ANSWER, age: ["child"] })).status, 400, "ชุดเดิมยังใช้คำถามเดิม");
+  assert.equal((await a("/api/review", { clip_id: 1, ...ANSWER })).status, 200);
+  const o = await overview();
+  assert.equal(o.topics.find((t) => t.no === 1).ask, "");
+  await admin("/api/admin/open", { ids: [id], open: false });
+});
+
 test("เสียงเล่นเป็นช่วงได้ และไม่บอกรหัสไฟล์", async () => {
   const a = await reviewer("Y3");
   const r = await a("/api/audio/1", null, { Range: "bytes=100-199" });
