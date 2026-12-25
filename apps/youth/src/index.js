@@ -13,6 +13,12 @@ const CHOICES = {
   risk: ["no", "yes"],
   verdict: ["use", "fix", "drop"],
 };
+// ชุด "ช่วงวัย" (topics.ask = 'stages'): เลือกได้หลายวัย เก็บคั่นด้วยจุลภาค ไม่ถามว่าตรงหัวข้อไหม
+const STAGES = ["child", "student", "work", "family", "mid", "old"];
+function stageAnswer(b) {
+  const a = b.age === "none" ? ["none"] : Array.isArray(b.age) ? STAGES.filter((s) => b.age.includes(s)) : [];
+  return { ...b, topic_ok: "yes", age: a.length && (b.age === "none" || a.length === b.age.length) ? a.join(",") : "" };
+}
 // เพิ่มจากค่ากลาง: ฝังตัวเล่น YouTube ได้เท่านั้น
 const CSP = "default-src 'self'; media-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 const secure = (res) => withSecurity(res, { "Content-Security-Policy": CSP });
@@ -163,7 +169,7 @@ async function reviewerApi(request, env, url, me) {
   if (path === "/api/me" && request.method === "GET") {
     // ท่อนที่ยังไม่ได้ตรวจขึ้นก่อน และท่อนที่ยังมีคนตรวจไม่ครบขึ้นก่อนในกลุ่มนั้น
     const rows = await env.DB.prepare(
-      `SELECT c.id, c.topic, t.title AS topic_title, c.source_title, c.form, c.start_ms, c.end_ms, v.verdict AS mine,
+      `SELECT c.id, c.topic, t.title AS topic_title, t.ask, c.source_title, c.form, c.start_ms, c.end_ms, v.verdict AS mine,
               (SELECT COUNT(*) FROM reviews x WHERE x.clip_id = c.id) >= ${NEED} AS enough,
               EXISTS (SELECT 1 FROM decisions d WHERE d.clip_id = c.id) AS decided
        FROM clips c JOIN topics t ON t.no = c.topic LEFT JOIN reviews v ON v.clip_id = c.id AND v.reviewer_id = ?
@@ -180,7 +186,7 @@ async function reviewerApi(request, env, url, me) {
 
   if ((m = path.match(/^\/api\/clip\/(\d+)$/)) && request.method === "GET") {
     const c = await env.DB.prepare(
-      `SELECT c.id, c.topic, t.title AS topic_title, c.source_title, c.form, c.gist, c.transcript, c.youtube_id, c.start_ms, c.end_ms,
+      `SELECT c.id, c.topic, t.title AS topic_title, t.ask, c.source_title, c.form, c.gist, c.transcript, c.youtube_id, c.start_ms, c.end_ms,
               EXISTS (SELECT 1 FROM decisions d WHERE d.clip_id = c.id) AS decided
        FROM clips c JOIN topics t ON t.no = c.topic WHERE c.id = ? AND c.open = 1`,
     ).bind(+m[1]).first();
@@ -193,14 +199,16 @@ async function reviewerApi(request, env, url, me) {
   if ((m = path.match(/^\/api\/audio\/(\d+)$/)) && isRead(request)) return audio(request, env, +m[1], true);
 
   if (path === "/api/review" && request.method === "POST") {
-    const b = await readJson(request);
+    let b = await readJson(request);
     const id = Number.isInteger(b.clip_id) ? b.clip_id : 0;
     const c = await env.DB.prepare(
-      "SELECT EXISTS (SELECT 1 FROM decisions d WHERE d.clip_id = c.id) AS decided FROM clips c WHERE c.id = ? AND c.open = 1",
+      "SELECT EXISTS (SELECT 1 FROM decisions d WHERE d.clip_id = c.id) AS decided, t.ask FROM clips c JOIN topics t ON t.no = c.topic WHERE c.id = ? AND c.open = 1",
     ).bind(id).first();
     if (!c) return fail(404, "not_found", "ไม่พบท่อนนี้");
     if (c.decided) return fail(409, "closed", "ท่อนนี้ตัดสินแล้ว แก้ความเห็นไม่ได้");
-    for (const k in CHOICES) if (!CHOICES[k].includes(b[k])) return fail(400, "incomplete", "กรุณาตอบให้ครบทุกข้อ");
+    const stages = c.ask === "stages";
+    if (stages) b = stageAnswer(b);
+    for (const k in CHOICES) if (stages && k === "age" ? !b.age : !CHOICES[k].includes(b[k])) return fail(400, "incomplete", "กรุณาตอบให้ครบทุกข้อ");
     const note = typeof b.note === "string" ? b.note.trim().slice(0, 2000) : "";
     if (b.verdict !== "use" && !note) return fail(400, "need_note", "กรุณาเขียนสั้น ๆ ว่าต้องแก้อะไร หรือไม่ใช้เพราะอะไร");
     await env.DB.prepare(
@@ -223,7 +231,7 @@ async function adminApi(request, env, url) {
   // ข้อมูลทั้งหมดในครั้งเดียว ใช้ทั้งแสดงหน้าหลังบ้านและส่งออกกลับ repo ส่วนตัว
   if (path === "/api/admin/overview" && get) {
     const q = await env.DB.batch([
-      env.DB.prepare("SELECT no, title FROM topics ORDER BY no"),
+      env.DB.prepare("SELECT no, title, ask FROM topics ORDER BY no"),
       env.DB.prepare("SELECT * FROM clips ORDER BY topic, star DESC, id"),
       env.DB.prepare(`SELECT v.clip_id, r.code, v.text_ok, v.topic_ok, v.age, v.risk, v.verdict, v.note, v.updated_at
                       FROM reviews v JOIN reviewers r ON r.id = v.reviewer_id ORDER BY v.updated_at`),
@@ -306,12 +314,12 @@ async function importClips(b, env) {
     }
     rows.push([str(c.key), c.topic, c.star ? 1 : 0, c.open ? 1 : 0, ep, yt, c.start_ms, c.end_ms, str(c.source_title), str(c.form), str(c.age), str(c.gist, 2000), str(c.caution, 2000), str(c.transcript, 8000)]);
   }
-  const tq = env.DB.prepare("INSERT INTO topics (no, title) VALUES (?1, ?2) ON CONFLICT(no) DO UPDATE SET title = ?2");
+  const tq = env.DB.prepare("INSERT INTO topics (no, title, ask) VALUES (?1, ?2, ?3) ON CONFLICT(no) DO UPDATE SET title = ?2, ask = ?3");
   const cq = env.DB.prepare(
     `INSERT INTO clips (key, topic, star, open, episode_no, youtube_id, start_ms, end_ms, source_title, form, age, gist, caution, transcript)
      VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
      ON CONFLICT(key) DO UPDATE SET topic=?2, star=?3, episode_no=?5, youtube_id=?6, start_ms=?7, end_ms=?8, source_title=?9, form=?10, age=?11, gist=?12, caution=?13, transcript=?14`,
   );
-  await env.DB.batch([...topics.filter((t) => nos.has(t.no)).map((t) => tq.bind(t.no, t.title.slice(0, 300))), ...rows.map((r) => cq.bind(...r))]);
+  await env.DB.batch([...topics.filter((t) => nos.has(t.no)).map((t) => tq.bind(t.no, t.title.slice(0, 300), t.ask === "stages" ? "stages" : "")), ...rows.map((r) => cq.bind(...r))]);
   return json({ ok: true, clips: rows.length });
 }

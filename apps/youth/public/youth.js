@@ -3,13 +3,20 @@
 (function () {
   var app = document.getElementById("app");
   var token = (location.pathname.match(/^\/r\/([A-Za-z0-9_-]+)$/) || [])[1] || "";
-  var cleanup = null;
+  var cleanup = null, group = "";
   var Q = [
     ["text_ok", "1. ตัวหนังสือตรงกับเสียงไหม", [["yes", "ตรง"], ["minor", "ผิดเล็กน้อย"], ["no", "ผิดมาก"]]],
     ["topic_ok", "2. ตรงกับหัวข้อนี้ไหม", [["yes", "ตรง"], ["unsure", "ไม่แน่ใจ"], ["no", "ไม่ตรง"]]],
     ["age", "3. เหมาะกับวัยไหน", [["0-17", "0–17 ปี"], ["18-30", "18–30 ปี"], ["both", "ได้ทั้งสองวัย"], ["none", "ไม่เหมาะทั้งสองวัย"]]],
     ["risk", "4. มีจุดที่เด็กหรือคนรุ่นใหม่อาจเข้าใจผิด หรือฟังแล้วรู้สึกแย่ลงไหม", [["no", "ไม่มี"], ["yes", "มี"]]],
     ["verdict", "5. โดยรวมแล้ว", [["use", "ใช้ได้"], ["fix", "ต้องแก้ก่อน"], ["drop", "ไม่ควรใช้"]]],
+  ];
+  // ชุดช่วงวัย: ไม่บอกวัยที่ผู้คัดเสนอ ให้ผู้ฟังเลือกเอง
+  var QS = [
+    Q[0],
+    ["age", "2. เหมาะกับช่วงวัยไหน (เลือกได้หลายข้อ)", [["child", "เด็ก"], ["student", "วัยเรียน"], ["work", "เริ่มทำงาน"], ["family", "สร้างครอบครัว"], ["mid", "กลางคน"], ["old", "ชรา"], ["none", "ไม่เหมาะกับวัยใดเลย"]], true],
+    ["risk", "3. มีจุดที่ผู้ฟังอาจเข้าใจผิด หรือฟังแล้วรู้สึกแย่ลงไหม", Q[3][2]],
+    ["verdict", "4. โดยรวมแล้ว", Q[4][2]],
   ];
   var VERDICT = { use: "ใช้ได้", fix: "ต้องแก้ก่อน", drop: "ไม่ควรใช้" };
 
@@ -65,6 +72,16 @@
 
   function listView(saved) {
     return api("/api/me").then(function (me) {
+      // มีท่อนสองชุด: แยกให้เลือก ชุดใหม่จะได้ไม่ไปต่อท้ายรายการยาว
+      var has = function (g) { return me.clips.filter(function (c) { return c.ask === g; }); };
+      var both = has("").length && has("stages").length, tabs = null;
+      if (both) {
+        me.clips = has(group);
+        tabs = h("div", { class: "opts" });
+        [["", "เพื่อเยาวชน"], ["stages", "ตามช่วงวัย"]].forEach(function (g) {
+          tabs.appendChild(h("button", { class: group === g[0] ? "primary" : null, "aria-pressed": String(group === g[0]), text: g[1], onclick: function () { group = g[0]; listView(); } }));
+        });
+      }
       var done = me.clips.filter(function (c) { return c.mine; }).length;
       var nodes = [
         h("div", { class: "topbar" }, h("span", { class: "who", text: "เข้าใช้ในชื่อ " + me.code }),
@@ -73,7 +90,7 @@
             if (window.confirm("ออกจากระบบใช่ไหม? ครั้งหน้าต้องเปิดลิงก์เดิมแล้วพิมพ์รหัสผ่านอีกครั้ง")) api("/api/logout", {}).then(loginView, loginView);
           } })),
         saved === true ? h("p", { class: "hint", role: "status", text: "✓ บันทึกความเห็นแล้ว ขอบพระคุณ" }) : null,
-        h("h1", { text: "ท่อนที่ให้ช่วยฟัง" }),
+        h("h1", { text: "ท่อนที่ให้ช่วยฟัง" }), tabs,
         me.clips.length ? h("p", { text: "ท่านตรวจแล้ว " + done + " จาก " + me.clips.length + " ท่อน" }) : h("p", { class: "hint", text: "ยังไม่มีท่อนที่เปิดให้ตรวจ กรุณารอผู้ประสานงานแจ้งอีกครั้ง" }),
       ];
       me.clips.forEach(function (c) {
@@ -124,9 +141,27 @@
     })), h("p", { class: "small", text: "ท่อนนี้คือช่วง " + clock(c.start_ms) + "–" + clock(c.end_ms) + " ของคลิป" }));
   }
 
+  // ข้อที่เลือกได้หลายคำตอบ: "none" เลือกพร้อมข้ออื่นไม่ได้
+  function many(q, opts, old, set) {
+    var had = old ? old.split(",") : [], boxes = q[2].map(function (o) {
+      var b = h("input", { type: "checkbox", value: o[0], onchange: function () {
+        if (b.checked) boxes.forEach(function (x) { if (x !== b && (b.value === "none" || x.value === "none")) x.checked = false; });
+        read();
+      } });
+      b.checked = had.indexOf(o[0]) >= 0;
+      opts.appendChild(h("label", null, b, o[1]));
+      return b;
+    });
+    function read() {
+      var v = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+      set(v[0] === "none" ? "none" : v.length ? v : null);
+    }
+    read();
+  }
+
   function clipView(id) {
     api("/api/clip/" + id).then(function (c) {
-      var ans = {}, mine = c.mine || {}, sets = {};
+      var ans = {}, mine = c.mine || {}, sets = {}, qs = c.ask === "stages" ? QS : Q;
       show([]);
       var player = c.youtube_id ? youtubeBox(c) : audioBox(c);
       var note = h("textarea", { rows: "3", "aria-label": "หมายเหตุ" }); note.value = mine.note || "";
@@ -134,16 +169,17 @@
       var save = h("button", { class: "primary wide", type: "submit", text: mine.verdict ? "บันทึกความเห็นที่แก้" : "บันทึกความเห็น" });
       var form = h("form", { onsubmit: function (ev) {
         ev.preventDefault();
-        var miss = Q.filter(function (q) { sets[q[0]].classList.toggle("missing", !ans[q[0]]); return !ans[q[0]]; });
+        var miss = qs.filter(function (q) { sets[q[0]].classList.toggle("missing", !ans[q[0]]); return !ans[q[0]]; });
         if (miss.length) { err.textContent = "กรุณาตอบให้ครบทุกข้อ"; sets[miss[0][0]].scrollIntoView({ block: "center" }); return; }
         save.disabled = true; err.textContent = "";
         var body = { clip_id: c.id, note: note.value };
-        Q.forEach(function (q) { body[q[0]] = ans[q[0]]; });
+        qs.forEach(function (q) { body[q[0]] = ans[q[0]]; });
         api("/api/review", body).then(function () { listView(true); }, function (e) { err.textContent = e.message; save.disabled = false; });
       } });
-      Q.forEach(function (q) {
+      qs.forEach(function (q) {
         var opts = h("div", { class: "opts" });
-        q[2].forEach(function (o) {
+        if (q[3]) many(q, opts, mine[q[0]], function (v) { ans[q[0]] = v; if (v && sets[q[0]]) sets[q[0]].classList.remove("missing"); });
+        else q[2].forEach(function (o) {
           var r = h("input", { type: "radio", name: q[0], value: o[0], onchange: function () { ans[q[0]] = o[0]; sets[q[0]].classList.remove("missing"); } });
           if (mine[q[0]] === o[0]) { r.checked = true; ans[q[0]] = o[0]; }
           opts.appendChild(h("label", null, r, o[1]));
@@ -156,6 +192,7 @@
         h("button", { class: "plain", text: "← กลับไปรายการ", onclick: listView }),
         h("p", { class: "topic", text: "หัวข้อ " + c.topic + ": " + c.topic_title }),
         h("h2", { text: c.source_title }),
+        c.ask === "stages" && c.form ? h("p", { class: "small", text: c.form }) : null,
         player,
         h("h2", { text: "ตัวหนังสือที่ถอดไว้" }),
         h("p", { class: "small", text: "ถอดด้วยเครื่อง ยังมีคำผิด ให้ยึดเสียงเป็นหลัก" }),
