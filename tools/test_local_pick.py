@@ -55,9 +55,10 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if m == 'badjson': return self.send({'message': {'content': text}})
         if m == 'nokey': return self.send({text[-200:]: text})
         lo = int(re.search(r'^(\d+): ', text, re.M)[1])
-        good = {'from': lo + 2, 'to': lo + 10, 'topic': 1, 'score': 5}
-        odd = [{'from': text[-80:], 'to': 1, 'topic': 1, 'score': 5}, {'from': 0, 'to': 99999, 'topic': 1, 'score': 5}, {'from': lo, 'to': lo + 9, 'topic': 77, 'score': 5}, {text[-60:]: 1}, text[-60:]]
-        self.send({'message': {'content': json.dumps({'picks': [good] + (odd if m == 'odd' else [])}, ensure_ascii=False)}})
+        good = {'from': lo + 2, 'to': lo + 10, 'topics': [1], 'score': 5}
+        odd = [{'from': text[-80:], 'to': 1, 'topics': [1], 'score': 5}, {'from': 0, 'to': 99999, 'topics': [1], 'score': 5}, {'from': lo, 'to': lo + 9, 'topics': [1, 77], 'score': 5}, {text[-60:]: 1}, text[-60:]]
+        if m == 'multi': odd = [{'from': lo + 2, 'to': lo + 11, 'topics': [3, 2, 3], 'score': 4}, {'from': lo + 9, 'to': lo + 18, 'topics': [2], 'score': 4}]
+        self.send({'message': {'content': json.dumps({'picks': [good] + (odd if m in ('odd', 'multi') else [])}, ensure_ascii=False)}})
 
 
 def main():
@@ -70,9 +71,9 @@ def main():
         subprocess.run(['git', 'init', '-q', str(tmp)], check=True); (tmp / '.gitignore').write_text('/curriculum/\n')   # repo จำลอง: curriculum/ ไม่ขึ้น repo public
         env = {**__import__('os').environ, 'LOCAL_PICK_TEST_ROOT': str(tmp)}
         (tmp / 'src/902.srt').write_bytes(b'\xff\xfe' + MARK.encode())
-        def run(name, mode='ok', eps='901', host=f'http://127.0.0.1:{srv.server_port}', out=None):
+        def run(name, mode='ok', eps='901', extra=(), topics='topics.json', host=f'http://127.0.0.1:{srv.server_port}', out=None):
             Fake.mode = mode; out = out or tmp / 'curriculum' / name
-            r = subprocess.run([sys.executable, str(HERE / 'local_pick.py'), '--src', str(tmp / 'src'), '--episodes', eps, '--topics', str(tmp / 'src/topics.json'), '--out', str(out), '--host', host, '--model', 'fake:1b'], capture_output=True, text=True, timeout=60, env=env)
+            r = subprocess.run([sys.executable, str(HERE / 'local_pick.py'), '--src', str(tmp / 'src'), '--episodes', eps, '--topics', str(tmp / 'src' / topics), '--out', str(out), '--host', host, '--model', 'fake:1b', *extra], capture_output=True, text=True, timeout=60, env=env)
             return r.returncode, r.stdout + r.stderr, pathlib.Path(out)
         c, s, out = run('ok'); d = json.loads((out / 'picks.json').read_text(encoding='utf-8'))
         check('ปกติ: จบเรียบร้อย หน้าจอสะอาด', c == 0 and clean(s) and 'pick=901-01' in s)
@@ -82,6 +83,14 @@ def main():
         for m in ('http500', 'badjson', 'nokey'):
             c, s, _ = run(m, m); check(f'โมเดลตอบผิด ({m}): หน้าจอสะอาด', c != 0 and clean(s) and 'window_failed' in s)
         c, s, out = run('odd', 'odd'); check('โมเดลตอบข้อความหรือเลขนอกช่วง: ตัดทิ้ง หน้าจอสะอาด', c == 0 and clean(s) and 'dropped=15' in s)
+        c, s, out = run('multi', 'multi'); p = json.loads((out / 'picks.json').read_text(encoding='utf-8'))['picks']
+        check('ท่อนเดียวติดหลายหัวข้อ: รวมหัวข้อของช่วงเดียวกัน ช่วงที่แค่ทับกันไม่รวม', c == 0 and clean(s) and len(p) == 3 and all(x['topics'] == [1, 2, 3] for x in p) and 'topics=1,2,3' in s and 'event=topic_total topic=2 picks=3' in s)
+        (tmp / 'src/life.json').write_text((HERE / 'topics/life-stages.json').read_text(encoding='utf-8'), encoding='utf-8')
+        c, s, _ = run('life', topics='life.json'); check('ไฟล์หัวข้อช่วงวัย: ใช้ได้ สรุปครบ 6 หัวข้อ', c == 0 and clean(s) and s.count('topic_total') == 6)
+        c, s, out = run('busy', extra=('--gpu-cmd', 'echo 3 95')); check('GPU ไม่ว่าง (ดูทุกใบ): หยุดก่อนส่งงาน', c != 0 and clean(s) and 'gpu_busy' in s and 'episode_done' not in s)
+        (tmp / 'src/905.srt').write_text((tmp / 'src/901.srt').read_text(encoding='utf-8'), encoding='utf-8')
+        c, s, out = run('mid', eps='901,905', extra=('--gpu-cmd', f"sh -c 'test -e {tmp}/seen && echo 90 || (touch {tmp}/seen; echo 0)'"))
+        check('GPU มีงานเข้ากลางทาง: หยุด แต่เก็บตอนที่เสร็จแล้ว', c != 0 and clean(s) and s.count('episode_done') == 1 and {x['episode'] for x in json.loads((out / 'picks.json').read_text(encoding='utf-8'))['picks']} == {'901'})
         c, s, _ = run('enc', eps='902,999'); check('ไฟล์เสียหรือไม่มีไฟล์: หน้าจอสะอาด', c != 0 and clean(s) and s.count('episode_failed') == 2)
         c, s, _ = run('remote', 'remote'); check('โมเดลที่ชี้ไปนอกเครื่อง: หยุด', c != 0 and 'model_not_local' in s and clean(s))
         c, s, _ = run('host', host='http://example.com'); check('ปลายทางนอกเครื่อง: หยุด', c != 0 and 'host_not_loopback' in s)
@@ -97,7 +106,7 @@ def check_live(log, picks):
     s = pathlib.Path(log).read_text(encoding='utf-8'); d = json.loads(pathlib.Path(picks).read_text(encoding='utf-8'))['picks']
     print('หน้าจอสะอาด:', clean(s))
     for sp in json.loads((pathlib.Path(sys.argv[4]) / 'spans.json').read_text()):
-        hit = [(p['pick'], p['topic'], p['score'], p['start_ms'] // 5000, p['end_ms'] // 5000) for p in d if p['start_ms'] // 5000 <= sp['to'] and p['end_ms'] // 5000 >= sp['from']]
+        hit = [(p['pick'], p['topics'], p['score'], p['start_ms'] // 5000, p['end_ms'] // 5000) for p in d if p['start_ms'] // 5000 <= sp['to'] and p['end_ms'] // 5000 >= sp['from']]
         print('ฝัง', sp, '→', hit)
     print('ท่อนทั้งหมด', len(d)); return not clean(s)
 
